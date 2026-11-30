@@ -7,6 +7,7 @@
   'use strict';
 
   var M = window.__MANIFEST__ || { subjects: [], totals: {} };
+  var TOPICS = window.__TOPICS__ || [];
   var LS_THEME = 'hub.theme.v1';
 
   /* ---------------- 工具 ---------------- */
@@ -186,6 +187,32 @@
     }).join('');
   }
 
+  /* ---------------- 专题精读（手写清单 data/topics.js） ---------------- */
+  function renderTopics() {
+    var box = $('#topics');
+    if (!box) return;
+    if (!TOPICS.length) {
+      box.innerHTML = '<div class="wb-empty"><b>还没有专题页</b>' +
+        '在 <code>data/topics.js</code> 里加一项，指向 <code>topics/&lt;id&gt;/index.html</code>，即出现在这里。</div>';
+      return;
+    }
+    box.innerHTML = TOPICS.map(function (t) {
+      var chips = (t.chips || []).map(function (c) {
+        return '<span class="chip">' + esc(c) + '</span>';
+      }).join('');
+      return '<article class="card" data-id="' + esc(t.id) + '" style="--sc:var(--warn)">' +
+        '<div class="card-h"><span class="card-badge">' + esc(t.badge || '专题') + '</span>' +
+        '<span class="card-t">' + esc(t.title) + '</span></div>' +
+        '<div class="card-span">' + esc(t.updated || '') + ' 更新 · 专题精读</div>' +
+        (t.desc ? '<p style="margin:0 0 12px;font-size:12.5px;color:var(--fg-dim);line-height:1.65">' + esc(t.desc) + '</p>' : '') +
+        '<div class="tabs-row" style="min-height:0">' + chips + '</div>' +
+        '<div class="card-f">' +
+        '<a class="btn primary" href="' + esc(t.href) + '">打开专题' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>' +
+        '</a></div></article>';
+    }).join('');
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     var t = 'dark';
@@ -195,6 +222,7 @@
     var wrong = collectWrong();
     renderOverview(wrong);
     renderCards(wrong);
+    renderTopics();
     renderWrongBook(wrong);
     renderCountdown();
     setInterval(renderCountdown, 60000);

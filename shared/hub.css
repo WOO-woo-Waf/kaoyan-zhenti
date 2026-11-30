@@ -246,6 +246,11 @@ a { color: inherit; text-decoration: none; }
   gap: 16px;
 }
 
+/* 专题精读：条目少时不要被拉满整行 */
+#topics {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 430px));
+}
+
 .card {
   display: flex;
   flex-direction: column;
