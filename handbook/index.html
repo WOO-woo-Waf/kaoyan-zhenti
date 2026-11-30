@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>2022 408 疑难图解 · 硬件与操作系统的分工</title>
+<style>
+:root{
+  --bg:#0f1115; --bg2:#13161c; --card:#171a21; --card2:#1b1f27; --card3:#20242e;
+  --line:#262b36; --line2:#1e222b;
+  --fg:#e6e9ef; --fgm:#b9c0cd; --fgd:#9aa4b2; --fgf:#6b7482;
+  --ac:#6aa9ff; --acd:rgba(106,169,255,.14);
+  --ok:#3fb950; --okd:rgba(63,185,80,.14);
+  --bad:#f85149; --badD:rgba(248,81,73,.14);
+  --warn:#d29922; --warnd:rgba(210,153,34,.14);
+  --purple:#a371f7; --purpled:rgba(163,113,247,.16);
+  --cyan:#39c5cf; --cyand:rgba(57,197,207,.14);
+  --ui:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+html[data-theme="light"]{
+  --bg:#f6f7f9; --bg2:#eff1f4; --card:#fff; --card2:#f7f8fa; --card3:#eef0f4;
+  --line:#dfe3ea; --line2:#e9ecf1;
+  --fg:#14171c; --fgm:#3d4450; --fgd:#5c6472; --fgf:#8b93a1;
+  --ac:#2563eb; --acd:rgba(37,99,235,.10);
+  --ok:#1a7f37; --okd:rgba(26,127,55,.10);
+  --bad:#cf222e; --badD:rgba(207,34,46,.10);
+  --warn:#9a6700; --warnd:rgba(154,103,0,.10);
+  --purple:#7c3aed; --purpled:rgba(124,58,237,.10);
+  --cyan:#0e7490; --cyand:rgba(14,116,144,.10);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--ui);
+  font-size:15px;line-height:1.75;-webkit-font-smoothing:antialiased}
+
+/* ---------- 布局 ---------- */
+.shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--bg2);
+  border-right:1px solid var(--line);padding:20px 0 40px}
+nav .navh{padding:0 20px 14px;font-size:11px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--fgf);font-weight:600}
+nav a{display:flex;gap:9px;align-items:baseline;padding:7px 20px;color:var(--fgd);
+  text-decoration:none;font-size:13px;border-left:2px solid transparent;line-height:1.45}
+nav a:hover{background:var(--card2);color:var(--fg)}
+nav a .n{font-family:var(--mono);font-size:10.5px;color:var(--fgf);flex:0 0 26px}
+nav a.on{color:var(--ac);border-left-color:var(--ac);background:var(--acd)}
+nav a.on .n{color:var(--ac)}
+main{padding:0 0 120px;min-width:0}
+.wrap{max-width:920px;margin:0 auto;padding:0 40px}
+
+/* ---------- 顶栏 ---------- */
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;height:56px;padding-top:0;padding-bottom:0}
+.top h1{font-size:15px;font-weight:650;margin:0;letter-spacing:.01em;white-space:nowrap}
+.top .sub{font-size:11.5px;color:var(--fgf);border-left:1px solid var(--line);
+  padding-left:12px;white-space:nowrap}
+.spacer{flex:1 1 auto}
+.btn{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:7px;
+  background:var(--card);color:var(--fgm);font:inherit;font-size:12px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--card3);color:var(--fg)}
+
+/* ---------- 章节 ---------- */
+section{padding-top:44px;scroll-margin-top:70px}
+section>h2{font-size:23px;font-weight:680;margin:0 0 6px;letter-spacing:-.01em;
+  display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
+section>h2 .qn{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ac);
+  background:var(--acd);padding:3px 9px;border-radius:5px;letter-spacing:.04em}
+section>h2 .qn.ds{color:var(--cyan);background:var(--cyand)}
+section>h2 .qn.co{color:var(--purple);background:var(--purpled)}
+section>h2 .qn.nw{color:var(--ok);background:var(--okd)}
+section>h2 .qn.os{color:var(--warn);background:var(--warnd)}
+.lead{color:var(--fgd);font-size:14px;margin:0 0 22px;padding-bottom:16px;
+  border-bottom:1px solid var(--line)}
+h3{font-size:17px;font-weight:640;margin:34px 0 10px;letter-spacing:-.005em}
+h4{font-size:14px;font-weight:640;margin:22px 0 8px;color:var(--fgm)}
+p{margin:10px 0}
+ul,ol{margin:10px 0;padding-left:22px}
+li{margin:5px 0}
+li::marker{color:var(--fgf)}
+strong{color:var(--fg);font-weight:640}
+code{font-family:var(--mono);font-size:.88em;background:var(--card3);
+  padding:1.5px 5px;border-radius:4px;color:var(--fgm)}
+a{color:var(--ac)}
+
+/* ---------- 硬件/软件标记 ---------- */
+.hw,.sw{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;
+  padding:2px 7px;border-radius:4px;letter-spacing:.05em;vertical-align:1px;
+  font-family:var(--mono);white-space:nowrap}
+.hw{background:var(--cyand);color:var(--cyan);border:1px solid color-mix(in srgb,var(--cyan) 35%,transparent)}
+.sw{background:var(--purpled);color:var(--purple);border:1px solid color-mix(in srgb,var(--purple) 35%,transparent)}
+
+/* ---------- 卡片 / 提示 ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:16px 20px;margin:16px 0}
+.card.hw-c{border-left:3px solid var(--cyan)}
+.card.sw-c{border-left:3px solid var(--purple)}
+.card.warn-c{border-left:3px solid var(--warn)}
+.card.bad-c{border-left:3px solid var(--bad)}
+.card.ok-c{border-left:3px solid var(--ok)}
+.card>h5{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--fgf)}
+.card.hw-c>h5{color:var(--cyan)}
+.card.sw-c>h5{color:var(--purple)}
+.card.warn-c>h5{color:var(--warn)}
+.card.bad-c>h5{color:var(--bad)}
+.card.ok-c>h5{color:var(--ok)}
+.card p:first-of-type{margin-top:0}
+.card p:last-child{margin-bottom:0}
+
+/* ---------- 表格 ---------- */
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card)}
+th,td{padding:9px 13px;text-align:left;border-bottom:1px solid var(--line2);
+  vertical-align:top}
+th{background:var(--card2);font-weight:640;font-size:12px;color:var(--fgm);
+  letter-spacing:.02em;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td code{font-size:12px}
+tbody tr:hover{background:var(--card2)}
+
+/* ---------- 公式 ---------- */
+.eq{margin:14px 0;padding:13px 18px;background:var(--card2);border-radius:9px;
+  border:1px solid var(--line2);font-family:var(--mono);font-size:14px;
+  text-align:center;overflow-x:auto;letter-spacing:.01em}
+.eq.big{font-size:16px}
+.ovl{text-decoration:overline}
+sub,sup{font-size:.72em}
+
+/* ---------- 流程图（CSS 盒） ---------- */
+.flow{margin:18px 0;display:flex;flex-direction:column;gap:0}
+.fstep{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;
+  padding:11px 16px;background:var(--card);border:1px solid var(--line);
+  border-radius:9px;position:relative}
+.fstep+.fstep{margin-top:22px}
+.fstep+.fstep::before{content:"";position:absolute;left:34px;top:-22px;width:2px;height:22px;
+  background:var(--line)}
+.fstep .no{width:24px;height:24px;border-radius:50%;background:var(--card3);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);
+  font-size:11px;font-weight:700;color:var(--fgd);flex:0 0 24px;margin-top:1px}
+.fstep.hw{background:color-mix(in srgb,var(--cyan) 6%,var(--card));border-color:color-mix(in srgb,var(--cyan) 28%,var(--line))}
+.fstep.hw .no{background:var(--cyand);color:var(--cyan)}
+.fstep.sw{background:color-mix(in srgb,var(--purple) 6%,var(--card));border-color:color-mix(in srgb,var(--purple) 28%,var(--line))}
+.fstep.sw .no{background:var(--purpled);color:var(--purple)}
+.fstep .txt{font-size:13.5px;min-width:0}
+.fstep .txt b{display:block;font-size:13.5px;margin-bottom:2px}
+.fstep .txt span.d{color:var(--fgd);font-size:12.5px}
+
+/* ---------- 图容器 ---------- */
+figure{margin:20px 0;padding:18px;background:var(--card);border:1px solid var(--line);
+  border-radius:11px;overflow-x:auto}
+figure svg{display:block;margin:0 auto;max-width:100%;height:auto}
+figcaption{margin-top:12px;font-size:12px;color:var(--fgf);text-align:center;
+  padding-top:10px;border-top:1px solid var(--line2)}
+.pill{display:inline-block;font-size:10.5px;font-family:var(--mono);padding:1px 6px;
+  border-radius:4px;background:var(--card3);color:var(--fgd);margin-left:4px}
+
+/* ---------- 高亮 ---------- */
+mark{background:var(--warnd);color:var(--fg);padding:0 3px;border-radius:3px}
+.hl-ok{color:var(--ok);font-weight:640}
+.hl-bad{color:var(--bad);font-weight:640}
+.hl-ac{color:var(--ac);font-weight:640}
+.dim{color:var(--fgf)}
+
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr}
+  nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);
+    padding:12px 0}
+  nav .navh{display:none}
+  nav{gap:0;display:flex;flex-wrap:wrap}
+  nav a{flex:0 0 auto;padding:5px 12px;border-left:0;border-bottom:2px solid transparent}
+  nav a.on{border-left:0;border-bottom-color:var(--ac)}
+  nav a .n{display:none}
+  .wrap{padding:0 18px}
+  section>h2{font-size:20px}
+}
+@media print{
+  nav,.top{display:none}
+  .shell{display:block}
+  body{background:#fff;color:#000}
+  section{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav id="nav">
+  <div class="navh">2022 408 · 疑难图解</div>
+  <a href="#s1"><span class="n">Q29</span>缺页异常全流程</a>
+  <a href="#s2"><span class="n">Q30</span>缺页率 / 工作集 / 页缓冲</a>
+  <a href="#s3"><span class="n">补</span>二级页表：谁是一级</a>
+  <a href="#s4"><span class="n">Q31</span>系统调用 · 异常 · 中断</a>
+  <a href="#s5"><span class="n">Q32</span>I/O 层次与驱动程序</a>
+  <a href="#s6"><span class="n">Q34</span>ASK · 带宽 · 奈氏 · 香农</a>
+  <a href="#s7"><span class="n">Q39</span>三次握手 · 四次挥手 · 2MSL</a>
+  <a href="#s8"><span class="n">Q42</span>建堆为什么是 O(n) · Top-K</a>
+  <a href="#s9"><span class="n">Q43</span>数据通路五阶段</a>
+  <a href="#s10"><span class="n">Q44</span>磁盘结构与访问时间</a>
+  <a href="#s11"><span class="n">Q47</span>集线器/交换机/路由器 · 首字段之谜</a>
+</nav>
+
+<main>
+<header class="top">
+  <div class="wrap">
+    <h1>2022 408 疑难图解</h1>
+    <span class="sub">硬件 <span class="hw">HW</span> 与 操作系统 <span class="sw">OS</span> 的分工</span>
+    <div class="spacer"></div>
+    <button class="btn" id="theme">浅色 / 深色</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- ============================================================ -->
+<section id="s1">
+<h2><span class="qn os">Q29</span>缺页异常全流程</h2>
+<p class="lead">题：访问的页 b 不在内存中，产生缺页异常。处理过程中<b>不一定</b>包含的操作是——A 淘汰内存中的页 · B 建立页号与页框号的对应关系 · C 将页 b 从外存读入内存 · D 修改页表中页 b 的存在位。答案 <b>A</b>。</p>
+
+<h3>一、先破一个误解：缺页 ≠ 内存满</h3>
+<p>你的直觉里把「缺页」和「淘汰」绑在一起了。其实这是两件独立的事：</p>
+<div class="tw"><table>
+<thead><tr><th>概念</th><th>含义</th><th>必然发生？</th></tr></thead>
+<tbody>
+<tr><td><b>缺页</b>（page fault）</td><td>要访问的页<b>不在内存</b>（页表项存在位 = 0）</td><td>—— 这是<b>事件本身</b></td></tr>
+<tr><td><b>分配页框</b></td><td>给它找一个内存里的位置</td><td class="hl-ok">必然</td></tr>
+<tr><td><b>淘汰</b>（置换）</td><td>把已有的某一页踢出去腾地方</td><td class="hl-bad">只在<b>没有空闲页框</b>时</td></tr>
+</tbody></table></div>
+<p>反例：进程刚创建、内存还很空，它第一次访问代码页就缺页 → 直接拿一个空闲页框，<b>一个页都没淘汰</b>。所以 A 是「不一定」，就是答案。</p>
+
+<h3>二、完整流程（逐步标出谁在做）</h3>
+
+<div class="flow">
+  <div class="fstep hw"><div class="no">1</div><div class="txt">
+    <b>地址翻译时发现「存在位 = 0」</b>
+    <span class="d">MMU 拿虚拟地址查页表，读到页表项 <code>P = 0</code>。这不是"读不到"，而是"合法但不在内存"。</span>
+  </div></div>
+
+  <div class="fstep hw"><div class="no">2</div><div class="txt">
+    <b>产生缺页异常（内中断）</b>
+    <span class="d">硬件自动：关中断 → 保存断点 PC → 保存 PSW → 切换内核态 → 查中断向量表跳到缺页处理程序。同时把"出错的虚拟地址"放进一个专用寄存器（x86 是 <code>CR2</code>），因为处理程序得知道是哪一页。</span>
+  </div></div>
+
+  <div class="fstep sw"><div class="no">3</div><div class="txt">
+    <b>合法性检查</b>
+    <span class="d">查这个地址在不在进程的地址空间里、权限够不够。若访问了非法地址（野指针 / 越界），不是缺页而是<b>段错误 SIGSEGV</b>，直接杀进程，不会继续往下走。</span>
+  </div></div>
+
+  <div class="fstep sw"><div class="no">4</div><div class="txt">
+    <b>找空闲页框 —— 这里是分岔口</b>
+    <span class="d">① <span class="hl-ok">有空闲页框</span> → 直接拿走，<b>不淘汰</b>（这就是 A 不一定发生的原因）<br>
+    ② <span class="hl-bad">无空闲页框</span> → 按置换算法（OPT / LRU / FIFO / Clock）选一个<b>牺牲页</b>；若它被修改过（脏位 = 1），先写回磁盘；然后淘汰它，并把它的页表项存在位清 0</span>
+  </div></div>
+
+  <div class="fstep sw"><div class="no">5</div><div class="txt">
+    <b>把页 b 从外存读入内存</b>
+    <span class="d">发起磁盘 I/O。此时进程状态变为<b>阻塞 / 等待</b>，CPU 切去执行别的进程。<span class="pill">← C 选项，必然</span></span>
+  </div></div>
+
+  <div class="fstep sw"><div class="no">6</div><div class="txt">
+    <b>修改页表项</b>
+    <span class="d">填入<b>页框号</b>（建立页号 ↔ 页框号的对应关系）、存在位 0 → 1、修改位清 0、访问位置 1。<span class="pill">← B、D 选项，必然</span></span>
+  </div></div>
+
+  <div class="fstep sw"><div class="no">7</div><div class="txt">
+    <b>刷新 TLB 与 Cache</b>
+    <span class="d">如果 TLB 里还残留着这一页的旧映射（或者被淘汰页的映射），必须作废。Cache 若采用物理索引则一般不受影响。</span>
+  </div></div>
+
+  <div class="fstep hw"><div class="no">8</div><div class="txt">
+    <b>返回并「重新执行」那条指令</b>
+    <span class="d">注意：不是执行下一条。缺页属于<b>故障（fault）</b>类异常，处理完要回到出错的那条指令重来——这次页在内存了，翻译能成功。</span>
+  </div></div>
+</div>
+
+<div class="card ok-c">
+<h5>你的三个判断，逐个核对</h5>
+<p><b>「建立页号与页框号的对应关系是不是也要写页表？」</b> —— 是。<b>B 是必需操作</b>。页表项里原本只有「不在内存」这个状态，现在必须把新页框的编号写进去，否则下次翻译还是不知道去哪找。</p>
+<p><b>「从外存读到内存也就是外存中的一页读到内存里面」</b> —— 对，<b>C 必需</b>。</p>
+<p><b>「页表中页 b 对应的存在位就变成 1 了」</b> —— 对，<b>D 必需</b>。</p>
+<p>三个都对，唯独 A 漏了「有空闲页框」这条分支。这题考的就是这个分支。</p>
+</div>
+
+<div class="card warn-c">
+<h5>顺带记住：页表项里到底存了什么</h5>
+<p>一个页表项（PTE）通常包含：<b>页框号</b>（物理块号）、<b>存在位 P</b>（在不在内存）、<b>访问位 A</b>（最近读过没，给 LRU/Clock 用）、<b>修改位 D/脏位</b>（写过没，决定要不要写回磁盘）、<b>保护位</b>（读写执行权限）、<b>外存地址</b>（不在内存时，去磁盘哪里找它）。</p>
+<p class="dim">缺页处理改的就是前两个 + 第三四个。</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s2">
+<h2><span class="qn os">Q30</span>缺页率影响因素 · 工作集 · 页缓冲</h2>
+<p class="lead">题：不会影响系统缺页率的是——A 页置换算法 · B 工作集的大小 · C 进程的数量 · D 页缓冲队列的长度。答案 <b>D</b>。</p>
+
+<h3>一、缺页率是怎么算的</h3>
+<div class="eq big">缺页率 p = 缺页次数 / 总访问次数</div>
+<p>它衡量的是「我伸手去内存拿东西，扑空的比例」。凡能改变<b>「扑空次数」</b>的因素都影响它；只改变<b>「扑空之后动作快慢」</b>的因素不影响。</p>
+
+<h3>二、三个会影响的因素</h3>
+
+<h4>A. 页置换算法 —— 直接决定淘汰谁</h4>
+<p>同样一串页面访问序列、同样多的物理块，淘汰策略不同，留下的页不同，下次扑不扑空就不同。</p>
+<div class="tw"><table>
+<thead><tr><th>算法</th><th>淘汰依据</th><th>缺页率</th><th>能否实现</th></tr></thead>
+<tbody>
+<tr><td>OPT 最佳置换</td><td>淘汰<b>未来最久不用</b>的页</td><td class="hl-ok">最低（理论下界）</td><td class="hl-bad">不可实现，只能当标尺</td></tr>
+<tr><td>LRU 最近最久未使用</td><td>淘汰<b>过去最久没访问</b>的页</td><td>接近 OPT</td><td>硬件代价高（要时间戳/栈）</td></tr>
+<tr><td>Clock / 改进 Clock</td><td>访问位 + 修改位，环形扫描</td><td>接近 LRU，略差</td><td class="hl-ok">实际常用</td></tr>
+<tr><td>FIFO 先进先出</td><td>淘汰<b>最早进来</b>的页</td><td class="hl-bad">最差，且有 Belady 异常</td><td>最简单</td></tr>
+</tbody></table></div>
+<p class="dim">Belady 异常：FIFO 下物理块<b>增多</b>反而缺页<b>增多</b>。LRU/OPT 属于"栈式算法"，不会有这个问题。</p>
+
+<h4>B. 工作集的大小 —— 决定该给它几块</h4>
+<div class="card">
+<h5>工作集（Working Set）到底是什么</h5>
+<p><b>定义</b>：进程在最近一个时间窗口 Δ 内<b>实际访问过的页面的集合</b>，记作 W(t, Δ)。</p>
+<p><b>它想表达的是「局部性」</b>：一个程序在短时间内不会均匀地碰它所有的页，而是反复在一小撮页里打转（循环体、数组、函数调用栈）。这一小撮就是工作集。</p>
+<p><b>为什么要它</b>：如果分配给进程的物理块数 <b>&lt; |W|</b>（工作集大小），那么它每次刚把某页调进来，转一圈回来又被淘汰了 → <b>抖动（thrashing）</b>，缺页率爆炸，CPU 全在等磁盘。</p>
+<p><b>结论</b>：工作集越大（程序局部性越差 / Δ 越大），需要分配的物理块越多。<b>块数多了，缺页率就低</b>。所以工作集大小影响缺页率。</p>
+</div>
+
+<h4>C. 进程的数量 —— 摊薄每进程的块</h4>
+<p>物理页框总数是固定的。进程数 ↑ → 每个进程分到的块数 ↓ → 各自的工作集装不下 → 缺页率 ↑。</p>
+<figure>
+<svg viewBox="0 0 620 200" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="12">
+  <text x="310" y="18" fill="currentColor" text-anchor="middle" font-size="12" opacity=".65">系统总页框固定，进程越多，每个进程越挤</text>
+  <!-- 2 进程 -->
+  <text x="10" y="60" fill="currentColor" opacity=".7">2 个进程</text>
+  <rect x="80" y="44" width="240" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+  <rect x="80" y="44" width="120" height="26" rx="4" fill="#6aa9ff" fill-opacity=".3" stroke="#6aa9ff"/>
+  <rect x="200" y="44" width="120" height="26" rx="4" fill="#3fb950" fill-opacity=".3" stroke="#3fb950"/>
+  <text x="140" y="62" fill="currentColor" text-anchor="middle" font-size="11">P1 · 120 块</text>
+  <text x="260" y="62" fill="currentColor" text-anchor="middle" font-size="11">P2 · 120 块</text>
+  <text x="336" y="62" fill="#3fb950" font-size="11">✓ 装得下工作集</text>
+  <!-- 6 进程 -->
+  <text x="10" y="128" fill="currentColor" opacity=".7">6 个进程</text>
+  <g>
+    <rect x="80" y="112" width="40" height="26" rx="3" fill="#6aa9ff" fill-opacity=".3" stroke="#6aa9ff"/>
+    <rect x="120" y="112" width="40" height="26" rx="3" fill="#3fb950" fill-opacity=".3" stroke="#3fb950"/>
+    <rect x="160" y="112" width="40" height="26" rx="3" fill="#d29922" fill-opacity=".3" stroke="#d29922"/>
+    <rect x="200" y="112" width="40" height="26" rx="3" fill="#a371f7" fill-opacity=".3" stroke="#a371f7"/>
+    <rect x="240" y="112" width="40" height="26" rx="3" fill="#39c5cf" fill-opacity=".3" stroke="#39c5cf"/>
+    <rect x="280" y="112" width="40" height="26" rx="3" fill="#f85149" fill-opacity=".3" stroke="#f85149"/>
+  </g>
+  <text x="100" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="140" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="180" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="220" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="260" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="300" y="130" fill="currentColor" text-anchor="middle" font-size="10">40</text>
+  <text x="336" y="130" fill="#f85149" font-size="11">✗ 装不下 → 抖动</text>
+  <!-- 说明 -->
+  <text x="80" y="168" fill="currentColor" opacity=".5" font-size="11">→ 每进程块数 ↓ → 工作集装不下 → 缺页率 ↑</text>
+</svg>
+<figcaption>进程数量通过「摊薄物理块」间接影响缺页率</figcaption>
+</figure>
+
+<h3>三、为什么「页缓冲队列」不影响</h3>
+<div class="card">
+<h5>页缓冲（Page Buffer）是干什么的</h5>
+<p>当一页被选中要淘汰时，如果它是<b>脏页</b>（被改过），必须写回磁盘。但磁盘写入很慢——如果每次都当场写，置换一次就要等很久。</p>
+<p>所以系统维护两个队列：</p>
+<ul>
+<li><b>空闲页链表</b>：已经清空、可以直接拿来用的页框</li>
+<li><b>已修改页链表</b>：脏页先挂在这里，等着被<b>批量</b>写回磁盘</li>
+</ul>
+<p>被淘汰的页先挂进缓冲，等攒够一批（或攒够时间）再一起写。写完之后它才真正回到空闲链表。</p>
+</div>
+
+<p><b>关键</b>：页缓冲只改变<b>「脏页什么时候写回磁盘」</b>，不改变<b>「哪一页被选中淘汰」</b>，也不改变<b>「你访问的页在不在内存」</b>。</p>
+<div class="tw"><table>
+<thead><tr><th></th><th>页缓冲队列</th><th>页置换算法</th></tr></thead>
+<tbody>
+<tr><td>影响什么</td><td>脏页<b>写回的时机与批量大小</b></td><td><b>淘汰哪一页</b></td></tr>
+<tr><td>影响缺页<b>次数</b>吗</td><td class="hl-bad">不影响</td><td class="hl-ok">影响</td></tr>
+<tr><td>影响缺页<b>代价</b>吗</td><td class="hl-ok">影响（缩短置换耗时）</td><td>—</td></tr>
+</tbody></table></div>
+
+<div class="card warn-c">
+<h5>一句话区分</h5>
+<p><b>页缓冲决定「扔垃圾的快慢」，不决定「扔哪个垃圾」。</b> 缺页率关心的是"扔不扔得对"，不是"扔得快不快"。</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s3">
+<h2><span class="qn os">补</span>二级页表：到底谁是一级</h2>
+<p class="lead">你蒙圈的地方是「一级、二级哪个级别更高，从哪一头出发」。答案很干脆：<b>数字越小越顶层，从一级出发。</b></p>
+
+<h3>一、先立规矩</h3>
+<div class="card ok-c">
+<h5>记忆锚点</h5>
+<p style="font-size:16px;text-align:center;margin:14px 0"><b>级别数字越小 = 越靠近 CPU = 越顶层</b></p>
+<p>所以：<b>一级页表是顶层</b>。翻译流程是 <b>从一级出发 → 一级表项指向一个二级页表 → 二级表项指向物理页框</b>。</p>
+<p class="dim">你听过的"从二级出发找一级"是把方向搞反了——二级页表是<b>被一级指向</b>的，它连自己该去哪都不知道，必须靠一级表项告诉它物理地址。</p>
+</div>
+
+<h3>二、为什么名字会乱</h3>
+<p>因为不同教材/手册用了完全不同的命名体系：</p>
+<div class="tw"><table>
+<thead><tr><th>命名体系</th><th>顶层（靠 CPU）</th><th>底层（靠物理页）</th></tr></thead>
+<tbody>
+<tr><td><b>408 教材「一级 / 二级」</b></td><td class="hl-ac">一级页表</td><td>二级页表</td></tr>
+<tr><td>教材「外层 / 内层」</td><td class="hl-ac">外层页表（页目录）</td><td>内层页表</td></tr>
+<tr><td>x86 硬件手册</td><td class="hl-ac">页目录 PD（Page Directory）</td><td>页表 PT（Page Table）</td></tr>
+<tr><td>Linux 四级页表</td><td class="hl-ac">PGD → PUD → PMD</td><td>PTE</td></tr>
+<tr><td>有人按「离进程近」命名</td><td>顶级页表</td><td>末级页表</td></tr>
+</tbody></table></div>
+<p class="dim">看见「页目录 / 外层页表 / PGD / 顶级页表」——都是一个东西，都是<b>一级</b>。</p>
+
+<h3>三、二级页表到底解决了什么</h3>
+<p><b>问题</b>：32 位地址、页大小 4 KB → 页内偏移 12 位 → 页号 20 位 → 页表有 <b>2²⁰ = 1 M</b> 个表项。每个表项 4 B，一个页表就是 <b>4 MB</b>，而且必须<b>连续</b>存放。</p>
+<p>每个进程都要一张 4 MB 的连续页表——几百个进程就是几百 MB，纯浪费。</p>
+<p><b>解法</b>：把页表本身<b>再分页</b>，切成 1024 张 4 KB 的"页表页"。</p>
+<div class="eq">32 位虚拟地址 = <b>一级页号 10 位</b> | <b>二级页号 10 位</b> | <b>页内偏移 12 位</b></div>
+<div class="tw"><table>
+<thead><tr><th>结构</th><th>大小</th><th>数量</th></tr></thead>
+<tbody>
+<tr><td>一级页表（页目录）</td><td>1024 项 × 4 B = <b>4 KB = 正好 1 页</b></td><td>每进程 1 个</td></tr>
+<tr><td>二级页表（每张）</td><td>1024 项 × 4 B = <b>4 KB = 1 页</b></td><td>按需，最多 1024 张</td></tr>
+</tbody></table></div>
+<p><b>省在哪</b>：一级页表 1024 项，如果进程只用了地址空间的一小块，那绝大多数一级表项是空的 → 对应的二级页表<b>根本不用创建</b>。4 MB 可能只剩几十 KB。</p>
+
+<h3>四、翻译流程（这是你必须能画出来的图）</h3>
+<figure>
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="12">
+  <defs>
+    <marker id="a1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="currentColor" opacity=".65"/>
+    </marker>
+  </defs>
+
+  <!-- 虚拟地址 -->
+  <text x="20" y="34" fill="currentColor" opacity=".65">虚拟地址</text>
+  <g>
+    <rect x="20" y="44" width="150" height="34" rx="4" fill="#a371f7" fill-opacity=".22" stroke="#a371f7"/>
+    <rect x="170" y="44" width="150" height="34" rx="4" fill="#6aa9ff" fill-opacity=".22" stroke="#6aa9ff"/>
+    <rect x="320" y="44" width="150" height="34" rx="4" fill="#3fb950" fill-opacity=".22" stroke="#3fb950"/>
+  </g>
+  <text x="95" y="66" fill="currentColor" text-anchor="middle" font-size="11">一级页号 10 位</text>
+  <text x="245" y="66" fill="currentColor" text-anchor="middle" font-size="11">二级页号 10 位</text>
+  <text x="395" y="66" fill="currentColor" text-anchor="middle" font-size="11">页内偏移 12 位</text>
+
+  <!-- CR3 -->
+  <rect x="20" y="108" width="96" height="30" rx="4" fill="none" stroke="var(--cyan)" stroke-width="1.6"/>
+  <text x="68" y="127" fill="currentColor" text-anchor="middle" font-size="11" font-family="var(--mono)">CR3</text>
+  <text x="68" y="155" fill="currentColor" text-anchor="middle" font-size="10" opacity=".55">一级页表基址</text>
+
+  <!-- 一级页表 -->
+  <rect x="130" y="98" width="150" height="74" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="205" y="116" fill="currentColor" text-anchor="middle" font-size="11" opacity=".8">一级页表（页目录）</text>
+  <rect x="140" y="124" width="130" height="16" rx="2" fill="#a371f7" fill-opacity=".3"/>
+  <text x="205" y="136" fill="currentColor" text-anchor="middle" font-size="10">表项 i → 二级页表基址</text>
+  <rect x="140" y="144" width="130" height="16" rx="2" fill="none" stroke="currentColor" stroke-opacity=".2"/>
+  <text x="205" y="156" fill="currentColor" text-anchor="middle" font-size="10" opacity=".5">空（不占空间）</text>
+
+  <!-- 二级页表 -->
+  <rect x="330" y="98" width="150" height="74" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="405" y="116" fill="currentColor" text-anchor="middle" font-size="11" opacity=".8">二级页表</text>
+  <rect x="340" y="124" width="130" height="16" rx="2" fill="#6aa9ff" fill-opacity=".3"/>
+  <text x="405" y="136" fill="currentColor" text-anchor="middle" font-size="10">表项 j → 物理页框号</text>
+  <rect x="340" y="144" width="130" height="16" rx="2" fill="none" stroke="currentColor" stroke-opacity=".2"/>
+  <text x="405" y="156" fill="currentColor" text-anchor="middle" font-size="10" opacity=".5">空</text>
+
+  <!-- 物理页 -->
+  <rect x="530" y="98" width="130" height="74" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="595" y="116" fill="currentColor" text-anchor="middle" font-size="11" opacity=".8">物理内存页</text>
+  <rect x="540" y="124" width="110" height="34" rx="2" fill="#3fb950" fill-opacity=".25" stroke="#3fb950"/>
+  <text x="595" y="146" fill="currentColor" text-anchor="middle" font-size="10">目标页面</text>
+
+  <!-- 物理地址 -->
+  <rect x="700" y="108" width="160" height="54" rx="6" fill="none" stroke="var(--ok)" stroke-width="1.6"/>
+  <text x="780" y="130" fill="currentColor" text-anchor="middle" font-size="11">物理地址</text>
+  <text x="780" y="148" fill="currentColor" text-anchor="middle" font-size="10" opacity=".7" font-family="var(--mono)">页框号 ‖ 页内偏移</text>
+
+  <!-- 箭头 -->
+  <g stroke="currentColor" stroke-opacity=".55" fill="none" stroke-width="1.4" marker-end="url(#a1)">
+    <path d="M116 123 L126 123"/>
+    <path d="M95 78 L180 96"/>
+    <path d="M280 132 L326 132"/>
+    <path d="M245 78 L380 96"/>
+    <path d="M480 132 L526 132"/>
+    <path d="M395 78 L590 96"/>
+    <path d="M660 135 L696 135"/>
+    <path d="M395 78 L760 104"/>
+  </g>
+
+  <!-- 底部说明 -->
+  <text x="20" y="212" fill="currentColor" font-size="11.5" opacity=".85">① CR3 指向一级页表 → ② 一级页号 i 索引取出「二级页表基址」→ ③ 二级页号 j 索引取出「物理页框号」→ ④ 拼上页内偏移</text>
+  <text x="20" y="234" fill="currentColor" font-size="11.5" opacity=".55">每一步取出的表项都先查存在位 P：P=0 就触发缺页异常（回到 Q29 的流程）</text>
+  <text x="20" y="262" fill="var(--warn)" font-size="11.5">⚠️ 一次访问要走 2 次内存（TLB 未命中时是 3 次：查一级、查二级、取数据）—— 这就是 TLB 存在的原因</text>
+</svg>
+<figcaption>二级页表地址翻译：一级 → 二级 → 物理页框</figcaption>
+</figure>
+
+<div class="card warn-c">
+<h5>TLB 是为了省掉这几次内存访问</h5>
+<p>没 TLB 时，一次内存访问实际要：查一级页表（访存）→ 查二级页表（访存）→ 取数据（访存）= <b>3 次访存</b>。太贵。</p>
+<p>TLB（快表）缓存「页号 → 页框号」的映射，命中就省掉前两次。它存在的原因就是多级页表的开销。</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s4">
+<h2><span class="qn os">Q31</span>系统调用 · 异常 · 中断：硬件与 OS 的分工</h2>
+<p class="lead">题：执行系统调用的过程中，由<b>操作系统</b>完成的是——Ⅰ 保存断点和程序状态字 · Ⅱ 保存通用寄存器的内容 · Ⅲ 执行系统调用服务例程 · Ⅳ 将 CPU 模式改为内核态。答案 <b>B（仅 Ⅱ、Ⅲ）</b>。</p>
+
+<h3>一、先分清楚三类"打断"</h3>
+<div class="tw"><table>
+<thead><tr><th>名称</th><th>别名</th><th>来源</th><th>典型例子</th><th>与当前指令的关系</th></tr></thead>
+<tbody>
+<tr><td><b>中断</b>（外中断）</td><td>异步中断</td><td>CPU <b>外部</b></td><td>时钟、键盘、网卡、磁盘完成</td><td>随机，与当前指令无关</td></tr>
+<tr><td><b>异常</b>（内中断）</td><td>同步中断</td><td>CPU <b>内部</b></td><td>缺页、除零、非法操作码、溢出、越界</td><td>由<b>当前指令</b>引起</td></tr>
+<tr><td><b>陷入</b>（trap）</td><td>自陷</td><td>CPU 内部，<b>程序自愿</b></td><td><code>int 0x80</code> / <code>syscall</code>（系统调用）</td><td>程序主动触发</td></tr>
+</tbody></table></div>
+<p>三者统称<b>广义中断</b>。考研里说"中断"通常指外中断，"异常"指内中断，<b>陷入是异常的一种</b>（自愿性异常）。</p>
+
+<div class="card bad-c">
+<h5>纠正一个说法</h5>
+<p>你说「异常是指令执行的时候，然后指令执行<b>之后</b>发生了错误」。</p>
+<p>不是「之后」，是<b>执行过程中</b>产生。而且处理完不一定回去执行下一条：</p>
+<div class="tw"><table>
+<thead><tr><th>异常类型</th><th>例子</th><th>处理完返回哪里</th></tr></thead>
+<tbody>
+<tr><td><b>故障 fault</b></td><td>缺页、除零</td><td><b>重新执行当前指令</b>（缺页）；或终止进程（除零）</td></tr>
+<tr><td><b>陷阱 trap</b></td><td>系统调用、断点</td><td>执行<b>下一条</b>指令</td></tr>
+<tr><td><b>中止 abort</b></td><td>硬件故障、校验错</td><td><b>不返回</b>，系统终止</td></tr>
+</tbody></table></div>
+<p>所以 Q29 里缺页处理完是"重新执行那条指令"——因为缺页属于 <b>fault</b>。</p>
+</div>
+
+<h3>二、硬件做的 vs 操作系统做的</h3>
+<p>这是本题的核心。<b>分界线在「陷入指令执行完的那一瞬间」</b>。</p>
+
+<figure>
+<svg viewBox="0 0 860 430" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="12">
+  <defs>
+    <marker id="a2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="currentColor" opacity=".6"/>
+    </marker>
+  </defs>
+
+  <!-- 用户态 -->
+  <rect x="20" y="18" width="820" height="86" rx="8" fill="#6aa9ff" fill-opacity=".07" stroke="#6aa9ff" stroke-opacity=".35"/>
+  <text x="34" y="40" fill="var(--ac)" font-size="11" font-weight="700" letter-spacing=".08em">用户态</text>
+
+  <rect x="46" y="52" width="150" height="36" rx="5" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="121" y="75" fill="currentColor" text-anchor="middle" font-size="11">用户程序执行中</text>
+
+  <rect x="236" y="52" width="180" height="36" rx="5" fill="#d29922" fill-opacity=".18" stroke="var(--warn)"/>
+  <text x="326" y="69" fill="currentColor" text-anchor="middle" font-size="11">执行陷入指令</text>
+  <text x="326" y="82" fill="currentColor" text-anchor="middle" font-size="9.5" opacity=".7" font-family="var(--mono)">int 0x80 / syscall</text>
+
+  <!-- 分界线 -->
+  <line x1="20" y1="112" x2="840" y2="112" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="430" y="106" fill="var(--bad)" text-anchor="middle" font-size="10.5" font-weight="700">◄ 硬件自动完成（中断响应，一条微指令序列） ｜ 之后才是软件 ►</text>
+
+  <!-- 硬件动作 -->
+  <rect x="20" y="126" width="820" height="140" rx="8" fill="#39c5cf" fill-opacity=".07" stroke="#39c5cf" stroke-opacity=".4"/>
+  <text x="34" y="148" fill="var(--cyan)" font-size="11" font-weight="700" letter-spacing=".08em">硬件 HW</text>
+
+  <g font-size="10.5">
+    <rect x="46" y="160" width="118" height="30" rx="4" fill="var(--card2)" stroke="var(--cyan)" stroke-opacity=".5"/>
+    <text x="105" y="179" fill="currentColor" text-anchor="middle">① 关中断</text>
+
+    <rect x="178" y="160" width="132" height="30" rx="4" fill="var(--card2)" stroke="var(--cyan)" stroke-opacity=".5"/>
+    <text x="244" y="179" fill="currentColor" text-anchor="middle">② 保存断点 PC</text>
+
+    <rect x="324" y="160" width="140" height="30" rx="4" fill="var(--card2)" stroke="var(--cyan)" stroke-opacity=".5"/>
+    <text x="394" y="179" fill="currentColor" text-anchor="middle">③ 保存 PSW</text>
+
+    <rect x="478" y="160" width="150" height="30" rx="4" fill="var(--card2)" stroke="var(--cyan)" stroke-opacity=".5"/>
+    <text x="553" y="179" fill="currentColor" text-anchor="middle">④ 用户态 → 内核态</text>
+
+    <rect x="642" y="160" width="182" height="30" rx="4" fill="var(--card2)" stroke="var(--cyan)" stroke-opacity=".5"/>
+    <text x="733" y="179" fill="currentColor" text-anchor="middle">⑤ 查中断向量表取入口</text>
+  </g>
+
+  <text x="46" y="212" fill="var(--cyan)" font-size="11">Ⅱ 通用寄存器 <tspan font-weight="700">不在这里保存</tspan> —— 硬件只保存 PC 和 PSW</text>
+  <text x="46" y="232" fill="var(--cyan)" font-size="11">Ⅳ 模式切换 <tspan font-weight="700">必须由硬件做</tspan> —— 否则鸡生蛋（要执行 OS 代码得先在内核态）</text>
+  <text x="46" y="252" fill="currentColor" font-size="10.5" opacity=".6">Ⅰ = ②③ → 硬件　｜　Ⅳ = ④ → 硬件</text>
+
+  <!-- 软件动作 -->
+  <rect x="20" y="280" width="820" height="134" rx="8" fill="#a371f7" fill-opacity=".07" stroke="#a371f7" stroke-opacity=".4"/>
+  <text x="34" y="302" fill="var(--purple)" font-size="11" font-weight="700" letter-spacing=".08em">操作系统 OS</text>
+
+  <g font-size="10.5">
+    <rect x="46" y="314" width="196" height="30" rx="4" fill="var(--card2)" stroke="var(--purple)" stroke-opacity=".5"/>
+    <text x="144" y="333" fill="currentColor" text-anchor="middle">⑥ 保存通用寄存器</text>
+
+    <rect x="256" y="314" width="180" height="30" rx="4" fill="var(--card2)" stroke="var(--purple)" stroke-opacity=".5"/>
+    <text x="346" y="333" fill="currentColor" text-anchor="middle">⑦ 保存其余现场</text>
+
+    <rect x="450" y="314" width="200" height="30" rx="4" fill="var(--card2)" stroke="var(--purple)" stroke-opacity=".5"/>
+    <text x="550" y="333" fill="currentColor" text-anchor="middle">⑧ 执行服务例程</text>
+
+    <rect x="664" y="314" width="160" height="30" rx="4" fill="var(--card2)" stroke="var(--purple)" stroke-opacity=".5"/>
+    <text x="744" y="333" fill="currentColor" text-anchor="middle">⑨ 恢复现场返回</text>
+  </g>
+
+  <text x="46" y="368" fill="var(--purple)" font-size="11">Ⅱ = ⑥ → OS　｜　Ⅲ = ⑧ → OS</text>
+  <text x="46" y="390" fill="currentColor" font-size="10.5" opacity=".6">系统调用返回时，由 ⑨ 恢复寄存器，再用硬件提供的 <tspan font-family="var(--mono)">iret</tspan> / <tspan font-family="var(--mono)">sysret</tspan> 恢复 PC、PSW 并切回用户态</text>
+</svg>
+<figcaption>系统调用全过程：虚线以上是硬件，以下才轮到操作系统</figcaption>
+</figure>
+
+<div class="card ok-c">
+<h5>一句话记住分界</h5>
+<p style="font-size:15px;text-align:center;margin:12px 0"><b>「断点、PSW、模式切换」= 硬件</b>　·　<b>「通用寄存器、服务例程、恢复现场」= 操作系统</b></p>
+<p class="dim">口诀：硬件只抢救"再晚一秒就会被覆盖"的两样东西（PC、PSW），因为它必须在没人帮忙的情况下立刻完成切换；其余现场可以等进了内核再慢慢存。</p>
+</div>
+
+<h3>三、为什么模式切换不能交给操作系统</h3>
+<p>你自己的疑问是"CPU 模式改为内核态为什么不是操作系统改的"。反证法就通了：</p>
+<div class="card">
+<p><b>要执行"修改模式位"这条指令，CPU 必须已经在内核态</b>（这是特权指令，用户态执行会触发异常）。</p>
+<p>如果模式切换由 OS 完成 → 那就得先在内核态 → 那就得先有人把它切到内核态 → 循环。<b>所以第一次切换只能由硬件自动完成。</b></p>
+<p class="dim">这也是"陷入指令"（trap / int / syscall）的特别之处：它是<b>唯一一条允许用户态程序主动触发内核态切换</b>的指令。</p>
+</div>
+
+<h3>四、中断向量表：什么时候建、里面存什么</h3>
+<div class="tw"><table>
+<thead><tr><th></th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><b>建的时刻</b></td><td><b>操作系统初始化（引导）阶段</b>。先是 BIOS/UEFI 建实模式的中断向量表 IVT（固定在物理地址 <code>0x00000–0x003FF</code>，256 项 × 4 B）；进保护模式后 OS 内核改建 <b>IDT（中断描述符表）</b>，并用 <code>lidt</code> 指令把基址装进 <code>IDTR</code> 寄存器。</td></tr>
+<tr><td><b>索引</b></td><td><b>中断类型号</b>（0–255）。系统调用的类型号是固定的，如 <code>int 0x80</code> 对应第 128 项。</td></tr>
+<tr><td><b>表项内容</b></td><td><b>门描述符</b>：中断处理程序的<b>段选择子 + 偏移量</b>（即入口地址）、<b>DPL 特权级</b>、类型（中断门 / 陷阱门 / 任务门）。</td></tr>
+<tr><td><b>关键</b></td><td>表里存的是<b>入口地址</b>，不是处理程序本身。处理程序代码在别处，向量表只是一张"电话簿"。</td></tr>
+</tbody></table></div>
+
+<figure>
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <text x="20" y="24" fill="currentColor" opacity=".7" font-size="11">中断向量表（IDT）</text>
+  <g>
+    <rect x="20" y="34" width="230" height="26" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="30" y="51" fill="currentColor" font-family="var(--mono)" font-size="10.5">0x00  0 号 · 除零错</text>
+    <rect x="20" y="62" width="230" height="26" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="30" y="79" fill="currentColor" font-family="var(--mono)" font-size="10.5">0x01  1 号 · 调试异常</text>
+    <rect x="20" y="90" width="230" height="26" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="30" y="107" fill="currentColor" font-family="var(--mono)" font-size="10.5">…</text>
+    <rect x="20" y="118" width="230" height="26" rx="3" fill="#f85149" fill-opacity=".2" stroke="var(--bad)"/>
+    <text x="30" y="135" fill="currentColor" font-family="var(--mono)" font-size="10.5">0x0E 14 号 · 缺页（#PF）</text>
+    <rect x="20" y="146" width="230" height="26" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="30" y="163" fill="currentColor" font-family="var(--mono)" font-size="10.5">…</text>
+    <rect x="20" y="174" width="230" height="26" rx="3" fill="#a371f7" fill-opacity=".2" stroke="var(--purple)"/>
+    <text x="30" y="191" fill="currentColor" font-family="var(--mono)" font-size="10.5">0x80 128 号 · 系统调用</text>
+  </g>
+  <text x="126" y="222" fill="currentColor" text-anchor="middle" font-size="10" opacity=".5">索引 = 中断类型号</text>
+
+  <g stroke="currentColor" stroke-opacity=".45" fill="none" stroke-width="1.3">
+    <path d="M252 131 L330 131"/><path d="M252 187 L330 187"/>
+  </g>
+
+  <rect x="334" y="112" width="180" height="86" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="424" y="130" fill="currentColor" text-anchor="middle" font-size="10.5" opacity=".75">门描述符（表项）</text>
+  <text x="344" y="150" fill="currentColor" font-size="10.5" font-family="var(--mono)">段选择子 : 偏移</text>
+  <text x="344" y="168" fill="currentColor" font-size="10.5" font-family="var(--mono)">DPL = 0/3</text>
+  <text x="344" y="186" fill="currentColor" font-size="10.5" font-family="var(--mono)">类型 = 中断门</text>
+
+  <path d="M516 155 L584 155" stroke="currentColor" stroke-opacity=".45" stroke-width="1.3" fill="none"/>
+  <rect x="588" y="120" width="112" height="70" rx="6" fill="#3fb950" fill-opacity=".14" stroke="var(--ok)"/>
+  <text x="644" y="150" fill="currentColor" text-anchor="middle" font-size="10.5">处理程序</text>
+  <text x="644" y="168" fill="currentColor" text-anchor="middle" font-size="10.5" opacity=".6">（代码在别处）</text>
+</svg>
+<figcaption>向量表是"电话簿"，存的是入口地址，不是处理程序本身</figcaption>
+</figure>
+
+<h3>五、系统调用的完整时序（客户端视角）</h3>
+<div class="flow">
+  <div class="fstep hw"><div class="no">1</div><div class="txt"><b>用户程序调用库函数</b><span class="d">如 <code>read(fd, buf, n)</code>。此时还在<b>用户态</b>，只是普通函数调用。</span></div></div>
+  <div class="fstep hw"><div class="no">2</div><div class="txt"><b>库函数把系统调用号放进寄存器</b><span class="d">x86 放进 <code>eax</code>，参数放进 <code>ebx/ecx/edx</code>。</span></div></div>
+  <div class="fstep hw"><div class="no">3</div><div class="txt"><b>执行陷入指令</b><span class="d"><code>int 0x80</code>。这一刻 CPU 从用户态"掉"进内核态。<b>这是唯一合法的入口。</b></span></div></div>
+  <div class="fstep hw"><div class="no">4</div><div class="txt"><b>硬件中断响应</b><span class="d">保存 PC、PSW → 切内核态 → 按类型号 0x80 查 IDT → 跳到系统调用总入口。</span></div></div>
+  <div class="fstep sw"><div class="no">5</div><div class="txt"><b>保存通用寄存器</b><span class="d">把用户程序的寄存器压栈/存进 PCB。</span></div></div>
+  <div class="fstep sw"><div class="no">6</div><div class="txt"><b>按系统调用号查系统调用表</b><span class="d">分派到具体服务例程，如 <code>sys_read</code>。同时<b>合法性检查</b>：fd 有效吗？buf 在用户空间内吗？</span></div></div>
+  <div class="fstep sw"><div class="no">7</div><div class="txt"><b>执行服务例程</b><span class="d">真正干活。可能要阻塞等 I/O，此时进程让出 CPU。</span></div></div>
+  <div class="fstep sw"><div class="no">8</div><div class="txt"><b>把返回值放进寄存器</b><span class="d">通常放 <code>eax</code>。</span></div></div>
+  <div class="fstep sw"><div class="no">9</div><div class="txt"><b>恢复通用寄存器</b><span class="d">把第 5 步存的现场恢复。</span></div></div>
+  <div class="fstep hw"><div class="no">10</div><div class="txt"><b>iret / sysret 返回</b><span class="d">恢复 PC、PSW，<b>切回用户态</b>，回到陷入指令的下一条继续执行。</span></div></div>
+</div>
+
+<div class="card warn-c">
+<h5>易错点</h5>
+<ul>
+<li>「保存断点」和「保存通用寄存器」是<b>两件事</b>，一硬一软。这是本题的全部陷阱。</li>
+<li>中断向量表在<b>系统初始化时</b>建立，不是每次中断时建。中断时只是<b>查</b>。</li>
+<li>系统调用是<b>自愿</b>的（程序主动 int）；缺页是<b>被动</b>的（硬件发现页不在）。但两者的"进入内核"机制完全一样。</li>
+<li>内核态 → 用户态的返回，PC/PSW 的恢复仍是硬件指令（iret），但<b>决定返回到哪</b>是软件填好的栈内容。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s5">
+<h2><span class="qn os">Q32</span>I/O 层次与驱动程序的位置</h2>
+<p class="lead">题：关于驱动程序的叙述中，<b>不正确</b>的是——A 驱动程序与 I/O 控制方式无关 · B 初始化设备由驱动程序完成 · C 进程执行驱动程序时可能进入阻塞态 · D 读/写设备的操作由驱动程序控制完成。答案 <b>A</b>。</p>
+
+<h3>一、I/O 软件的四层结构</h3>
+<figure>
+<svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="12">
+  <!-- 层次 -->
+  <rect x="40" y="20" width="480" height="52" rx="7" fill="#6aa9ff" fill-opacity=".12" stroke="#6aa9ff"/>
+  <text x="58" y="42" fill="currentColor" font-size="13" font-weight="640">① 用户层 I/O 软件</text>
+  <text x="58" y="61" fill="currentColor" font-size="11" opacity=".68">printf / scanf / 库函数 · 把格式化请求转成系统调用</text>
+
+  <rect x="40" y="82" width="480" height="52" rx="7" fill="#3fb950" fill-opacity=".12" stroke="#3fb950"/>
+  <text x="58" y="104" fill="currentColor" font-size="13" font-weight="640">② 设备独立性软件（与设备无关）</text>
+  <text x="58" y="123" fill="currentColor" font-size="11" opacity=".68">统一接口 · 缓冲 · 设备分配 · 逻辑设备名→物理设备名（LUT）· 错误处理</text>
+
+  <rect x="40" y="144" width="480" height="52" rx="7" fill="#a371f7" fill-opacity=".16" stroke="#a371f7" stroke-width="1.8"/>
+  <text x="58" y="166" fill="currentColor" font-size="13" font-weight="640">③ 设备驱动程序 ★</text>
+  <text x="58" y="185" fill="currentColor" font-size="11" opacity=".68">翻译成设备能懂的命令 · 初始化设备 · 启动 I/O · 设置 DMA · 检查状态</text>
+
+  <rect x="40" y="206" width="480" height="52" rx="7" fill="#d29922" fill-opacity=".12" stroke="#d29922"/>
+  <text x="58" y="228" fill="currentColor" font-size="13" font-weight="640">④ 中断处理程序</text>
+  <text x="58" y="247" fill="currentColor" font-size="11" opacity=".68">I/O 完成时响应中断 · 唤醒等待的进程 · 检查错误</text>
+
+  <rect x="40" y="268" width="480" height="46" rx="7" fill="var(--card3)" stroke="var(--line)"/>
+  <text x="58" y="290" fill="currentColor" font-size="13" font-weight="640">⑤ 硬件</text>
+  <text x="58" y="307" fill="currentColor" font-size="11" opacity=".68">设备控制器（寄存器）+ 设备本身 · 磁盘、网卡、键盘</text>
+
+  <!-- 右侧标注 -->
+  <text x="540" y="50" fill="currentColor" font-size="11" opacity=".55">抽象层</text>
+  <text x="540" y="112" fill="currentColor" font-size="11" opacity=".55">抽象层</text>
+  <text x="540" y="168" fill="var(--purple)" font-size="11" font-weight="700">◄ 分界线</text>
+  <text x="540" y="185" fill="var(--purple)" font-size="10.5">上抽象 / 下具体</text>
+  <text x="540" y="236" fill="currentColor" font-size="11" opacity=".55">实现层</text>
+  <text x="540" y="298" fill="currentColor" font-size="11" opacity=".55">物理层</text>
+
+  <!-- 双向箭头 -->
+  <g stroke="currentColor" stroke-opacity=".4" stroke-width="1.3" fill="none">
+    <path d="M528 46 L528 292"/>
+  </g>
+  <text x="536" y="320" fill="currentColor" font-size="10" opacity=".45">自上而下逐层翻译</text>
+</svg>
+<figcaption>I/O 软件的四个层次：驱动程序是抽象与实现的交界</figcaption>
+</figure>
+
+<h3>二、驱动程序到底在翻译什么</h3>
+<div class="card">
+<p><b>上层说的（抽象）</b>：「把这个<b>逻辑块</b>写到<b>设备 X</b> 上」——上层不知道是磁盘还是 SSD，不知道有几个磁头、什么扇区格式。</p>
+<p><b>下层懂的（具体）</b>：「往端口 <code>0x1F0</code> 写 <code>0x20</code>（读扇区命令）、往 <code>0x1F2</code> 写扇区数、往 <code>0x1F3–0x1F6</code> 写 LBA 地址，然后轮询/等中断」。</p>
+<p><b>驱动程序就是这两者之间的翻译层。</b> 每一类设备都有自己的驱动，驱动里有该设备的寄存器地址、命令字、时序。</p>
+</div>
+
+<div class="card ok-c">
+<h5>你那个"像智能体"的直觉，其实非常准</h5>
+<p>你说"它和智能体一样，也是在软件和硬件之间的"。这个类比成立，而且能帮你记住它的位置：</p>
+<div class="tw"><table>
+<thead><tr><th></th><th>智能体</th><th>设备驱动程序</th></tr></thead>
+<tbody>
+<tr><td><b>上层的语言</b></td><td>自然语言指令</td><td>逻辑块读写请求</td></tr>
+<tr><td><b>下层的语言</b></td><td>工具调用 / API / 代码</td><td>寄存器写、端口 I/O、DMA 描述符</td></tr>
+<tr><td><b>中间这层干什么</b></td><td>把意图翻译成具体动作序列</td><td>把读写请求翻译成设备命令序列</td></tr>
+<tr><td><b>谁最了解下层</b></td><td>智能体（它懂工具）</td><td>驱动程序（它懂这个设备）</td></tr>
+</tbody></table></div>
+<p class="dim">差别：智能体是通用翻译，驱动程序是<b>一设备一驱动</b>的专用翻译。</p>
+</div>
+
+<h3>三、为什么 A 是错的：驱动与 I/O 控制方式强相关</h3>
+<p>四种 I/O 控制方式，驱动程序要写的代码<b>完全不同</b>：</p>
+<div class="tw"><table>
+<thead><tr><th>控制方式</th><th>谁来搬数据</th><th>CPU 干什么</th><th>驱动程序里要写什么</th></tr></thead>
+<tbody>
+<tr><td><b>程序查询</b>（轮询）</td><td>CPU</td><td><b>忙等</b>，反复读状态寄存器</td><td>一个 <code>while(!(status &amp; READY));</code> 死循环</td></tr>
+<tr><td><b>中断方式</b></td><td>CPU</td><td>启动后去干别的，完成时被打断</td><td>启动命令 + <b>中断服务程序</b></td></tr>
+<tr><td><b>DMA</b></td><td><b>DMA 控制器</b></td><td>只在开始/结束时介入</td><td>设置 DMA 寄存器（内存地址、字节数、方向），启动 DMA</td></tr>
+<tr><td><b>通道</b></td><td><b>通道</b>（专用处理器）</td><td>几乎不介入</td><td>构造<b>通道程序</b>（一串 CCW 通道命令字）</td></tr>
+</tbody></table></div>
+<p>驱动里选哪种、怎么实现，<b>由设备特性和控制方式共同决定</b>。所以「与 I/O 控制方式无关」是错的——正是本题答案。</p>
+
+<h3>四、B、C、D 为什么都对</h3>
+<div class="tw"><table>
+<thead><tr><th>选项</th><th>为什么对</th></tr></thead>
+<tbody>
+<tr><td><b>B</b> 初始化设备由驱动完成</td><td>上电后设备是"懵"的。驱动要写初始化寄存器序列：复位、设置工作模式、设定中断使能、校准磁头等。<b>没人比驱动更懂这台设备要先写哪些寄存器</b>。</td></tr>
+<tr><td><b>C</b> 执行驱动时可能阻塞</td><td>设备忙 / 等 I/O 完成时，进程从<b>运行态 → 阻塞态</b>，让出 CPU。这正是 Q28 里"读文件导致阻塞"的机制。</td></tr>
+<tr><td><b>D</b> 读写设备由驱动控制</td><td>真正的读写动作序列（发命令、配 DMA、等中断、校验）全在驱动里。<b>上层只发请求，驱动才动手</b>。</td></tr>
+</tbody></table></div>
+
+<div class="card warn-c">
+<h5>记住这句话</h5>
+<p><b>驱动程序是唯一"知道这台设备怎么用"的软件层。</b> 设备独立性软件只负责"统一接口"，它故意不知道具体设备；驱动程序故意只知道"这一台设备"。</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s6">
+<h2><span class="qn nw">Q34</span>ASK · 带宽 · 奈氏准则 · 香农定理</h2>
+<p class="lead">题：带宽 200 kHz 的<b>无噪声</b>信道，采用 <b>4 个幅值</b>的 ASK 调制，最大数据传输速率是——A 200 kbps · B 400 kbps · C 800 kbps · D 1600 kbps。答案 <b>C</b>。</p>
+
+<h3>一、三个名词先分清楚</h3>
+<div class="tw"><table>
+<thead><tr><th>名词</th><th>单位</th><th>是什么</th><th>易混点</th></tr></thead>
+<tbody>
+<tr><td><b>带宽 W</b></td><td><b>Hz</b></td><td>信道能通过的<b>频率范围宽度</b>。200 kHz 表示能传 0–200 kHz 这个频段。</td><td class="hl-bad">不是 bit/s！带宽是"路的宽窄"，不是"车速"</td></tr>
+<tr><td><b>码元</b>（baud）</td><td>个</td><td>一个<b>信号状态</b>。一个码元可以携带 1 bit、2 bit、3 bit…</td><td>码元 ≠ 比特</td></tr>
+<tr><td><b>码元速率</b></td><td><b>Baud</b></td><td>每秒信号状态变化次数</td><td>与比特率差一个 log₂V</td></tr>
+<tr><td><b>数据传输速率</b></td><td><b>bit/s</b></td><td>每秒传送多少比特</td><td>这才是"车速"</td></tr>
+</tbody></table></div>
+
+<h3>二、ASK 是什么</h3>
+<p><b>ASK = Amplitude Shift Keying，幅移键控。</b> 用载波<b>幅度</b>的不同来区分不同的码元。</p>
+<figure>
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <text x="16" y="18" fill="currentColor" opacity=".7">2 个幅值（2-ASK）：每个码元 1 bit</text>
+  <g stroke="var(--ac)" stroke-width="1.6" fill="none">
+    <path d="M30 55 q8 -22 16 0 q8 22 16 0 q8 -22 16 0 q8 22 16 0"/>
+    <path d="M110 40 q8 -36 16 0 q8 36 16 0 q8 -36 16 0 q8 36 16 0"/>
+    <path d="M190 55 q8 -22 16 0 q8 22 16 0 q8 -22 16 0 q8 22 16 0"/>
+    <path d="M270 40 q8 -36 16 0 q8 36 16 0 q8 -36 16 0 q8 36 16 0"/>
+  </g>
+  <line x1="30" y1="62" x2="370" y2="62" stroke="currentColor" stroke-opacity=".25"/>
+  <g font-family="var(--mono)" font-size="11" fill="currentColor" text-anchor="middle" opacity=".8">
+    <text x="62" y="80">0</text><text x="142" y="80">1</text><text x="222" y="80">0</text><text x="302" y="80">1</text>
+  </g>
+
+  <text x="16" y="120" fill="currentColor" opacity=".7">4 个幅值（4-ASK）：每个码元 2 bit</text>
+  <g stroke="var(--ok)" stroke-width="1.6" fill="none">
+    <path d="M30 165 q8 -14 16 0 q8 14 16 0 q8 -14 16 0"/>
+    <path d="M90 150 q8 -30 16 0 q8 30 16 0 q8 -30 16 0"/>
+    <path d="M150 132 q8 -48 16 0 q8 48 16 0 q8 -48 16 0"/>
+    <path d="M210 118 q8 -62 16 0 q8 62 16 0 q8 -62 16 0"/>
+    <path d="M270 150 q8 -30 16 0 q8 30 16 0 q8 -30 16 0"/>
+  </g>
+  <line x1="30" y1="168" x2="370" y2="168" stroke="currentColor" stroke-opacity=".25"/>
+  <g font-family="var(--mono)" font-size="11" fill="currentColor" text-anchor="middle" opacity=".8">
+    <text x="60" y="186">00</text><text x="120" y="186">01</text><text x="180" y="186">10</text><text x="240" y="186">11</text><text x="300" y="186">01</text>
+  </g>
+
+  <text x="420" y="60" fill="currentColor" font-size="11">V 个幅值 → 每个码元 log₂V bit</text>
+  <text x="420" y="82" fill="currentColor" font-size="11" opacity=".6">2 → 1 bit　·　4 → 2 bit　·　8 → 3 bit</text>
+  <text x="420" y="112" fill="var(--warn)" font-size="11">这里最容易错：4 个幅值不是 4 bit</text>
+
+  <text x="420" y="150" fill="currentColor" font-size="11" opacity=".7">类似的还有：</text>
+  <text x="420" y="170" fill="currentColor" font-size="11">FSK 调<tspan font-weight="700">频率</tspan>　·　PSK 调<tspan font-weight="700">相位</tspan>　·　QAM 调<tspan font-weight="700">幅度+相位</tspan></text>
+  <text x="420" y="192" fill="currentColor" font-size="11" opacity=".6">名字里第一个字母就是"调什么"：A=幅度 F=频率 P=相位</text>
+</svg>
+<figcaption>ASK 用幅度区分码元；幅值个数 V 决定每码元携带的比特数</figcaption>
+</figure>
+
+<h3>三、奈奎斯特定理（无噪声）</h3>
+<div class="card ok-c">
+<h5>奈氏准则 · Nyquist</h5>
+<div class="eq big">C = 2W · log₂V　(bit/s)</div>
+<p><b>W</b> = 带宽（Hz）　<b>V</b> = 一个码元的<b>离散状态数</b>（本题就是"4 个幅值"）</p>
+<p><b>为什么有个 2</b>：理想低通信道里，带宽 W 最多允许每秒 2W 个码元（这是信号处理的上限，不是工程取舍）。所以 <b>2W 是最高码元速率（Baud）</b>。</p>
+<p><b>为什么有 log₂V</b>：V 个状态能编码 log₂V 个比特。</p>
+</div>
+
+<p>所以 <b>比特率 = 码元速率 × 每码元比特数 = 2W × log₂V</b>。这个乘法关系是理解一切的关键。</p>
+
+<h3>四、本题计算（三步走）</h3>
+<div class="flow">
+  <div class="fstep"><div class="no">1</div><div class="txt"><b>取 W</b><span class="d">W = 200 kHz = 2×10⁵ Hz</span></div></div>
+  <div class="fstep"><div class="no">2</div><div class="txt"><b>算每码元比特数</b><span class="d">V = 4 → log₂4 = <b>2 bit/码元</b></span></div></div>
+  <div class="fstep"><div class="no">3</div><div class="txt"><b>套公式</b><span class="d">C = 2 × 2×10⁵ × 2 = 8×10⁵ bit/s = <b>800 kbps</b> → 选 C</span></div></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>错误选项</th><th>错在哪</th></tr></thead>
+<tbody>
+<tr><td>A · 200 kbps</td><td>只算了 W，漏掉 2 和 log₂V</td></tr>
+<tr><td>B · 400 kbps</td><td>把 4 个幅值当成 1 bit（漏了 log₂）</td></tr>
+<tr><td>D · 1600 kbps</td><td>多乘一个 2，误用 4W log₂V</td></tr>
+</tbody></table></div>
+
+<h3>五、香农定理（有噪声）</h3>
+<div class="card warn-c">
+<h5>香农定理 · Shannon</h5>
+<div class="eq big">C = W · log₂(1 + S/N)　(bit/s)</div>
+<p><b>S/N</b> = 信噪比，是<b>功率之比</b>（不是 dB）。</p>
+<div class="eq">dB = 10 · log₁₀(S/N)　→　S/N = 10^(dB/10)</div>
+<p>例：30 dB → S/N = 10³ = 1000 → C = W·log₂(1001) ≈ <b>10W</b></p>
+</div>
+
+<h3>六、有噪 vs 无噪：到底怎么选</h3>
+<div class="tw"><table>
+<thead><tr><th></th><th>奈奎斯特</th><th>香农</th></tr></thead>
+<tbody>
+<tr><td><b>前提</b></td><td class="hl-ok">无噪声</td><td class="hl-bad">有噪声</td></tr>
+<tr><td><b>公式</b></td><td>C = 2W log₂V</td><td>C = W log₂(1+S/N)</td></tr>
+<tr><td><b>决定因素</b></td><td>带宽 + <b>码元状态数</b>（你选的调制方式）</td><td>带宽 + <b>信噪比</b>（物理条件）</td></tr>
+<tr><td><b>本质</b></td><td>"我用了多复杂的调制"</td><td>"物理条件允许多快"</td></tr>
+<tr><td><b>方向</b></td><td>给定调制 → 算速率</td><td>算<b>理论上限</b></td></tr>
+</tbody></table></div>
+
+<div class="card">
+<h5>为什么两个定理同时用时要"取小"</h5>
+<p><b>奈氏说</b>：只要我把 V 无限加大，速率就能无限高。</p>
+<p><b>香农说</b>：不行。噪声会让相邻状态混在一起分不清。信噪比固定时，能区分的状态数是有上限的，速率也就有上限。</p>
+<p>所以：<b>奈氏给出"我努力能做到的"，香农给出"物理允许我的上限"</b>。实际速率取两者较小值。</p>
+<p class="dim">考试判断：题干出现"无噪声" → 只能奈氏；出现"信噪比 / dB / 有噪声" → 用香农；两者都给 → 两个都算，取小。</p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s7">
+<h2><span class="qn nw">Q39</span>三次握手 · 四次挥手 · 2MSL</h2>
+<p class="lead">题：RTT = 50 ms，MSL = 800 ms，C 主动断开。从 C 发出 FIN 算起，C 和 S 进入 CLOSED 至少分别需要——A 850/50 · B 1650/50 · C 850/75 · D 1650/75。答案 <b>D</b>。</p>
+
+<h3>一、英文名先对上</h3>
+<div class="tw"><table>
+<thead><tr><th>缩写</th><th>全称</th><th>中文</th></tr></thead>
+<tbody>
+<tr><td><b>SYN</b></td><td>Synchronize</td><td>同步（建立连接请求）</td></tr>
+<tr><td><b>ACK</b></td><td>Acknowledgment</td><td>确认</td></tr>
+<tr><td><b>FIN</b></td><td>Finish</td><td>结束（断开请求）</td></tr>
+<tr><td><b>RST</b></td><td>Reset</td><td>重置（强制断开）</td></tr>
+<tr><td><b>MSL</b></td><td>Maximum Segment Lifetime</td><td>最长报文段寿命（一个报文在网络里最多活多久）</td></tr>
+<tr><td><b>RTT</b></td><td>Round-Trip Time</td><td>往返时间</td></tr>
+<tr><td><b>ISN</b></td><td>Initial Sequence Number</td><td>初始序号</td></tr>
+<tr><td>三次握手</td><td>Three-way Handshake</td><td>—</td></tr>
+<tr><td>四次挥手</td><td>Four-way Handshake / Connection Termination</td><td>—</td></tr>
+</tbody></table></div>
+<p class="dim">注意：<b>MSL 是"时间"，不是"报文段"</b>。它是单个报文在网络中能存活的最长时间。</p>
+
+<h3>二、三次握手</h3>
+<figure>
+<svg viewBox="0 0 700 330" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <defs>
+    <marker id="t1" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="currentColor" opacity=".7"/>
+    </marker>
+  </defs>
+  <!-- 生命线 -->
+  <line x1="140" y1="46" x2="140" y2="310" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="5 4"/>
+  <line x1="560" y1="46" x2="560" y2="310" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="5 4"/>
+  <text x="140" y="32" fill="currentColor" text-anchor="middle" font-size="13" font-weight="640">客户端 C</text>
+  <text x="140" y="46" fill="currentColor" text-anchor="middle" font-size="10" opacity=".55">CLOSED</text>
+  <text x="560" y="32" fill="currentColor" text-anchor="middle" font-size="13" font-weight="640">服务器 S</text>
+  <text x="560" y="46" fill="currentColor" text-anchor="middle" font-size="10" opacity=".55">LISTEN</text>
+
+  <!-- 1 SYN -->
+  <line x1="146" y1="82" x2="554" y2="82" stroke="var(--ac)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="350" y="76" fill="var(--ac)" text-anchor="middle" font-size="11.5" font-weight="600">① SYN = 1, seq = x</text>
+  <text x="146" y="98" fill="currentColor" font-size="10" opacity=".6">SYN_SENT</text>
+  <text x="554" y="98" fill="currentColor" font-size="10" opacity=".6" text-anchor="end">SYN_RCVD</text>
+
+  <!-- 2 SYN+ACK -->
+  <line x1="554" y1="140" x2="146" y2="140" stroke="var(--ok)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="350" y="134" fill="var(--ok)" text-anchor="middle" font-size="11.5" font-weight="600">② SYN = 1, ACK = 1, seq = y, ack = x+1</text>
+
+  <!-- 3 ACK -->
+  <line x1="146" y1="196" x2="554" y2="196" stroke="var(--ac)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="350" y="190" fill="var(--ac)" text-anchor="middle" font-size="11.5" font-weight="600">③ ACK = 1, seq = x+1, ack = y+1</text>
+  <text x="146" y="212" fill="currentColor" font-size="10" opacity=".6">ESTABLISHED</text>
+  <text x="554" y="212" fill="currentColor" font-size="10" opacity=".6" text-anchor="end">ESTABLISHED</text>
+
+  <text x="140" y="252" fill="var(--warn)" font-size="11">为什么必须 3 次？</text>
+  <text x="140" y="272" fill="currentColor" font-size="11" opacity=".75">① 让 S 确认 C 的<tspan font-weight="700">发送</tspan>和<tspan font-weight="700">接收</tspan>能力都正常（两次只能确认单向）</text>
+  <text x="140" y="292" fill="currentColor" font-size="11" opacity=".75">② 防止<tspan font-weight="700">早已失效的连接请求</tspan>突然到达 S，白白建立连接浪费资源</text>
+  <text x="140" y="312" fill="currentColor" font-size="11" opacity=".75">③ 双方同步各自的初始序号 ISN，为后续可靠传输打基础</text>
+</svg>
+<figcaption>三次握手：SYN → SYN+ACK → ACK</figcaption>
+</figure>
+
+<h3>三、四次挥手</h3>
+<figure>
+<svg viewBox="0 0 700 400" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <line x1="150" y1="46" x2="150" y2="380" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="5 4"/>
+  <line x1="560" y1="46" x2="560" y2="380" stroke="currentColor" stroke-opacity=".28" stroke-dasharray="5 4"/>
+  <text x="150" y="32" fill="currentColor" text-anchor="middle" font-size="13" font-weight="640">客户端 C（主动关闭）</text>
+  <text x="560" y="32" fill="currentColor" text-anchor="middle" font-size="13" font-weight="640">服务器 S</text>
+  <text x="150" y="46" fill="currentColor" text-anchor="middle" font-size="10" opacity=".55">ESTABLISHED</text>
+  <text x="560" y="46" fill="currentColor" text-anchor="middle" font-size="10" opacity=".55">ESTABLISHED</text>
+
+  <line x1="156" y1="78" x2="554" y2="78" stroke="var(--bad)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="355" y="72" fill="var(--bad)" text-anchor="middle" font-size="11.5" font-weight="600">① FIN = 1, seq = u</text>
+  <text x="156" y="94" fill="currentColor" font-size="10" opacity=".6">FIN_WAIT_1</text>
+  <text x="554" y="94" fill="currentColor" font-size="10" opacity=".6" text-anchor="end">CLOSE_WAIT</text>
+
+  <line x1="554" y1="126" x2="156" y2="126" stroke="var(--ok)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="355" y="120" fill="var(--ok)" text-anchor="middle" font-size="11.5" font-weight="600">② ACK = 1, seq = v, ack = u+1</text>
+  <text x="156" y="142" fill="currentColor" font-size="10" opacity=".6">FIN_WAIT_2</text>
+
+  <rect x="230" y="152" width="250" height="26" rx="4" fill="var(--warnd)" stroke="var(--warn)" stroke-opacity=".5"/>
+  <text x="355" y="170" fill="var(--warn)" text-anchor="middle" font-size="10.5">半关闭：S 还能继续发剩余数据</text>
+
+  <line x1="560" y1="204" x2="156" y2="204" stroke="var(--bad)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="355" y="198" fill="var(--bad)" text-anchor="middle" font-size="11.5" font-weight="600">③ FIN = 1, seq = w, ack = u+1</text>
+  <text x="554" y="220" fill="currentColor" font-size="10" opacity=".6" text-anchor="end">LAST_ACK</text>
+
+  <line x1="156" y1="252" x2="554" y2="252" stroke="var(--ok)" stroke-width="1.8" marker-end="url(#t1)"/>
+  <text x="355" y="246" fill="var(--ok)" text-anchor="middle" font-size="11.5" font-weight="600">④ ACK = 1, seq = u+1, ack = w+1</text>
+  <text x="156" y="268" fill="currentColor" font-size="10" opacity=".6">TIME_WAIT</text>
+  <text x="554" y="268" fill="currentColor" font-size="10" opacity=".6" text-anchor="end">CLOSED</text>
+
+  <rect x="110" y="282" width="86" height="62" rx="5" fill="var(--badD)" stroke="var(--bad)" stroke-opacity=".6"/>
+  <text x="153" y="302" fill="var(--bad)" text-anchor="middle" font-size="11" font-weight="700">等待 2MSL</text>
+  <text x="153" y="320" fill="currentColor" text-anchor="middle" font-size="10">= 2 × 800</text>
+  <text x="153" y="336" fill="currentColor" text-anchor="middle" font-size="10">= 1600 ms</text>
+
+  <text x="230" y="310" fill="currentColor" font-size="11" opacity=".8">为什么 4 次：TCP 是<tspan font-weight="700">全双工</tspan>，两个方向要<tspan font-weight="700">分别</tspan>关闭。</text>
+  <text x="230" y="330" fill="currentColor" font-size="11" opacity=".8">S 收到 FIN 时可能还有数据没发完，所以 ACK 和 FIN</text>
+  <text x="230" y="350" fill="currentColor" font-size="11" opacity=".8">不能合并 → 比握手多一次（② 和 ③ 分开）。</text>
+</svg>
+<figcaption>四次挥手：FIN → ACK → FIN → ACK，主动关闭方最后等 2MSL</figcaption>
+</figure>
+
+<h3>四、为什么必须是 2MSL，不是 1MSL</h3>
+<p>这是你问的核心。TIME_WAIT 存在的<b>两个理由</b>：</p>
+
+<div class="card ok-c">
+<h5>理由一：保证最后一个 ACK 能送到</h5>
+<p>如果第 ④ 步的 ACK <b>丢了</b>，S 收不到确认，会<b>超时重传</b>第 ③ 步的 FIN。C 必须还活着，才能再回一个 ACK。</p>
+<p><b>时间账</b>（这就是 2 的来源）：</p>
+<ul>
+<li>C 发的 ACK，最长要 <b>1 MSL</b> 才能确认它在网络中彻底消失</li>
+<li>如果它丢了，S 会在超时后重传 FIN，这个 FIN 又要 <b>1 MSL</b> 才能走完到 C 的路程 / 或彻底消失</li>
+<li>两段相加 = <b>2 MSL</b></li>
+</ul>
+</div>
+
+<figure>
+<svg viewBox="0 0 700 250" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <line x1="110" y1="20" x2="110" y2="230" stroke="currentColor" stroke-opacity=".2"/>
+  <text x="110" y="236" fill="currentColor" text-anchor="middle" font-size="10.5" opacity=".6">T = 0</text>
+  <line x1="330" y1="20" x2="330" y2="230" stroke="currentColor" stroke-opacity=".2"/>
+  <text x="330" y="236" fill="currentColor" text-anchor="middle" font-size="10.5" opacity=".6">T = MSL</text>
+  <line x1="550" y1="20" x2="550" y2="230" stroke="currentColor" stroke-opacity=".2"/>
+  <text x="550" y="236" fill="currentColor" text-anchor="middle" font-size="10.5" opacity=".6">T = 2MSL</text>
+
+  <rect x="80" y="34" width="60" height="26" rx="4" fill="var(--okd)" stroke="var(--ok)"/>
+  <text x="110" y="52" fill="var(--ok)" text-anchor="middle" font-size="10.5">C 发 ACK</text>
+  <path d="M140 47 L290 47" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text x="215" y="40" fill="var(--bad)" text-anchor="middle" font-size="10">✗ 丢失</text>
+
+  <rect x="300" y="82" width="60" height="26" rx="4" fill="var(--card3)" stroke="var(--line)"/>
+  <text x="330" y="100" fill="currentColor" text-anchor="middle" font-size="10">ACK 彻底消失</text>
+
+  <rect x="180" y="118" width="140" height="26" rx="4" fill="var(--warnd)" stroke="var(--warn)"/>
+  <text x="250" y="136" fill="var(--warn)" text-anchor="middle" font-size="10.5">S 超时，重传 FIN</text>
+  <path d="M320 131 L540 131" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="5 4"/>
+
+  <rect x="510" y="166" width="70" height="26" rx="4" fill="var(--badD)" stroke="var(--bad)"/>
+  <text x="545" y="184" fill="var(--bad)" text-anchor="middle" font-size="10">FIN 才消失</text>
+
+  <text x="580" y="60" fill="currentColor" font-size="11" opacity=".75">只有等到 2MSL，</text>
+  <text x="580" y="78" fill="currentColor" font-size="11" opacity=".75">才能保证"对方可能重传的</text>
+  <text x="580" y="96" fill="currentColor" font-size="11" opacity=".75">FIN"也已经被处理完"。</text>
+  <text x="580" y="120" fill="var(--bad)" font-size="11">若只等 1MSL，</text>
+  <text x="580" y="138" fill="var(--bad)" font-size="11">重传的 FIN 会在你</text>
+  <text x="580" y="156" fill="var(--bad)" font-size="11">关闭之后才到 → </text>
+  <text x="580" y="174" fill="var(--bad)" font-size="11">S 收到一个指向</text>
+  <text x="580" y="192" fill="var(--bad)" font-size="11">已关闭连接的 FIN</text>
+</svg>
+<figcaption>1MSL 只够让你发的 ACK 消失，不够让对方的 FIN 重传跑完</figcaption>
+</figure>
+
+<div class="card ok-c">
+<h5>理由二：让旧连接的报文全部死透</h5>
+<p>经过 2MSL，<b>本连接产生的所有报文段都会从网络中消失</b>。</p>
+<p>为什么重要：新连接可能复用了<b>完全相同的四元组</b>（源 IP、源端口、目的 IP、目的端口）。如果旧连接的迟到报文还在网络里转，新连接收到后会把它当成自己的数据 → 数据错乱。等 2MSL 就杜绝了这个可能。</p>
+</div>
+
+<h3>五、本题计算（"至少"是关键）</h3>
+<p>"至少"意味着：S 收到 FIN 后<b>立刻</b>发 ACK 和 FIN，不停留（跳过应用层关闭处理的时间）。</p>
+
+<h4>客户端 C 的时间线</h4>
+<figure>
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <!-- 时间轴 -->
+  <line x1="60" y1="150" x2="660" y2="150" stroke="currentColor" stroke-opacity=".35"/>
+  <g stroke="currentColor" stroke-opacity=".3" stroke-width="1">
+    <line x1="60" y1="146" x2="60" y2="158"/><line x1="200" y1="146" x2="200" y2="158"/>
+    <line x1="340" y1="146" x2="340" y2="158"/><line x1="480" y1="146" x2="480" y2="158"/>
+    <line x1="620" y1="146" x2="620" y2="158"/>
+  </g>
+  <g font-family="var(--mono)" font-size="10.5" fill="currentColor" text-anchor="middle" opacity=".7">
+    <text x="60" y="174">t=0</text><text x="200" y="174">25</text><text x="340" y="174">50</text>
+    <text x="480" y="174">1650</text><text x="620" y="174">ms</text>
+  </g>
+
+  <!-- 区段 -->
+  <rect x="60" y="96" width="140" height="30" rx="4" fill="var(--acd)" stroke="var(--ac)"/>
+  <text x="130" y="116" fill="var(--ac)" text-anchor="middle" font-size="10.5">FIN 去程 0.5 RTT</text>
+  <rect x="200" y="96" width="280" height="30" rx="4" fill="var(--okd)" stroke="var(--ok)"/>
+  <text x="340" y="116" fill="var(--ok)" text-anchor="middle" font-size="10.5">收到 S 的 ACK+FIN：1 RTT 到齐</text>
+  <rect x="480" y="96" width="140" height="30" rx="4" fill="var(--badD)" stroke="var(--bad)"/>
+  <text x="550" y="116" fill="var(--bad)" text-anchor="middle" font-size="10.5">等 2MSL = 1600 ms</text>
+
+  <text x="60" y="52" fill="currentColor" font-size="12" font-weight="640">C 进入 CLOSED：50 + 1600 = 1650 ms　= 1 RTT + 2MSL</text>
+  <text x="60" y="72" fill="currentColor" font-size="11" opacity=".65">（"至少" → S 收到 FIN 立刻把 ACK 和 FIN 一起发出，两者都走 0.5 RTT，T=50 ms 同时到达）</text>
+</svg>
+<figcaption>客户端：1 个 RTT 拿到 FIN，再等 2MSL</figcaption>
+</figure>
+
+<h4>服务器 S 的时间线</h4>
+<figure>
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <line x1="60" y1="150" x2="660" y2="150" stroke="currentColor" stroke-opacity=".35"/>
+  <g stroke="currentColor" stroke-opacity=".3" stroke-width="1">
+    <line x1="60" y1="146" x2="60" y2="158"/><line x1="180" y1="146" x2="180" y2="158"/>
+    <line x1="300" y1="146" x2="300" y2="158"/><line x1="420" y1="146" x2="420" y2="158"/>
+    <line x1="540" y1="146" x2="540" y2="158"/>
+  </g>
+  <g font-family="var(--mono)" font-size="10.5" fill="currentColor" text-anchor="middle" opacity=".7">
+    <text x="60" y="174">0</text><text x="180" y="174">25</text><text x="300" y="174">50</text>
+    <text x="420" y="174">75</text><text x="540" y="174">ms</text>
+  </g>
+
+  <rect x="60" y="96" width="120" height="30" rx="4" fill="var(--acd)" stroke="var(--ac)"/>
+  <text x="120" y="116" fill="var(--ac)" text-anchor="middle" font-size="10">收 FIN 0.5RTT</text>
+  <rect x="180" y="96" width="120" height="30" rx="4" fill="var(--okd)" stroke="var(--ok)"/>
+  <text x="240" y="116" fill="var(--ok)" text-anchor="middle" font-size="10">ACK 到 C 0.5RTT</text>
+  <rect x="300" y="96" width="120" height="30" rx="4" fill="var(--warnd)" stroke="var(--warn)"/>
+  <text x="360" y="116" fill="var(--warn)" text-anchor="middle" font-size="10">FIN 到 C 0.5RTT</text>
+  <rect x="420" y="96" width="120" height="30" rx="4" fill="var(--okd)" stroke="var(--ok)"/>
+  <text x="480" y="116" fill="var(--ok)" text-anchor="middle" font-size="10">收最后 ACK 0.5RTT</text>
+
+  <text x="60" y="52" fill="currentColor" font-size="12" font-weight="640">S 进入 CLOSED：1.5 RTT = 75 ms</text>
+  <text x="60" y="72" fill="currentColor" font-size="11" opacity=".65">S 收到 C 的最后一个 ACK 才能 CLOSED —— 这一步最容易漏</text>
+</svg>
+<figcaption>服务器：三个 0.5 RTT，共 1.5 RTT</figcaption>
+</figure>
+
+<div class="card ok-c">
+<h5>答案合成</h5>
+<p><b>C</b>：1 RTT + 2MSL = 50 + 1600 = <b>1650 ms</b><br>
+<b>S</b>：1.5 RTT = <b>75 ms</b><br>
+→ 选 <b>D</b></p>
+</div>
+
+<div class="card warn-c">
+<h5>易错清单</h5>
+<ul>
+<li>把 2MSL 算成 1MSL（→ 850 / 1650 之间摇摆）</li>
+<li>忘记 S 还要收到 C 的<b>最后一个 ACK</b> 才 CLOSED（→ 算成 50 ms）</li>
+<li>把 RTT 当成单向时延（RTT 是<b>来回</b>，单程是 RTT/2）</li>
+<li>顺手记住：<b>主动关闭方</b>才进 TIME_WAIT 等 2MSL，被动关闭方不等</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s8">
+<h2><span class="qn ds">Q42</span>建堆为什么是 O(n) · Top-K 为什么用大根堆</h2>
+<p class="lead">题：n &gt; 100000 个数存在数组 M 中，找出最小的 10 个数，要求比较次数尽可能少。答案：<b>容量为 10 的大根堆，O(n) 时间 / O(1) 空间</b>。</p>
+
+<h3>一、先解你最大的疑惑：两种建堆，复杂度不一样</h3>
+<div class="card bad-c">
+<p>你说"我记得它是一个一个加进去建堆的，那不已经是 n log n 了？"</p>
+<p><b>你记的是另一种建堆方法。堆有两种建法，复杂度差一个 log。</b></p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>方法</th><th>做法</th><th>调整方向</th><th>复杂度</th><th>408 里叫</th></tr></thead>
+<tbody>
+<tr><td><b>A · 逐个插入</b></td><td>从空堆开始，每次把新元素放到末尾，然后<b>向上</b>调整</td><td>向上（和父结点比）</td><td class="hl-bad">O(n log n)</td><td>插入建堆 / 自顶向下</td></tr>
+<tr><td><b>B · 自底向上</b></td><td>把数组直接看成一棵完全二叉树，从<b>最后一个非叶结点</b>往前，依次<b>向下</b>调整</td><td>向下（和孩子比）</td><td class="hl-ok">O(n)</td><td><b>建堆 / 筛选法建堆 / Floyd 算法</b></td></tr>
+</tbody></table></div>
+<p>教材说"建堆的时间复杂度是 O(n)"，指的是 <b>方法 B</b>。你的记忆没错，只是记成了方法 A。</p>
+
+<h3>二、为什么方法 B 是 O(n)：关键在「谁最贵」</h3>
+<p>设完全二叉树高度为 h = ⌊log₂n⌋。第 i 层（根是第 0 层）有 <b>2ⁱ</b> 个结点，每个结点向下调整最多走 <b>h−i</b> 层：</p>
+<div class="eq big">T(n) = Σ<sub>i=0</sub><sup>h−1</sup> 2<sup>i</sup> · (h − i)</div>
+<p>换元 j = h−i：</p>
+<div class="eq big">T(n) = Σ<sub>j=1</sub><sup>h</sup> 2<sup>h−j</sup> · j = 2<sup>h</sup> · Σ<sub>j≥1</sub> <span style="display:inline-block;text-align:center"><span class="ovl">j</span><br><span style="font-size:.75em">2<sup>j</sup></span></span> &lt; 2<sup>h</sup> · 2 = <b>2n</b></div>
+<p>（因为 Σ j/2ʲ = 2 收敛）所以 <b>T(n) = O(n)</b>。</p>
+
+<h4>直觉版：贵的那批结点，数量很少</h4>
+<figure>
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <text x="20" y="20" fill="currentColor" font-size="11.5" opacity=".75">方法 B（自底向上）：每个结点的代价 = 它能往下走几层</text>
+
+  <!-- 层 -->
+  <g font-family="var(--mono)" font-size="10.5">
+    <rect x="20" y="34" width="120" height="24" rx="3" fill="var(--card3)" stroke="var(--line)"/>
+    <text x="30" y="50" fill="currentColor">第 0 层（根）</text>
+    <rect x="20" y="64" width="120" height="24" rx="3" fill="var(--card3)" stroke="var(--line)"/>
+    <text x="30" y="80" fill="currentColor">第 1 层</text>
+    <rect x="20" y="94" width="120" height="24" rx="3" fill="var(--card3)" stroke="var(--line)"/>
+    <text x="30" y="110" fill="currentColor">第 2 层</text>
+    <rect x="20" y="124" width="120" height="24" rx="3" fill="var(--card3)" stroke="var(--line)"/>
+    <text x="30" y="140" fill="currentColor">…</text>
+    <rect x="20" y="154" width="120" height="24" rx="3" fill="var(--card3)" stroke="var(--line)"/>
+    <text x="30" y="170" fill="currentColor">第 h−1 层</text>
+    <rect x="20" y="184" width="120" height="24" rx="3" fill="#3fb950" fill-opacity=".18" stroke="var(--ok)"/>
+    <text x="30" y="200" fill="currentColor">第 h 层（叶）</text>
+  </g>
+
+  <g font-family="var(--mono)" font-size="10.5" text-anchor="middle">
+    <rect x="160" y="34" width="110" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="215" y="50" fill="currentColor">1 个结点</text>
+    <rect x="160" y="64" width="110" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="215" y="80" fill="currentColor">2 个</text>
+    <rect x="160" y="94" width="110" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="215" y="110" fill="currentColor">4 个</text>
+    <rect x="160" y="124" width="110" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="215" y="140" fill="currentColor">…</text>
+    <rect x="160" y="154" width="110" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="215" y="170" fill="currentColor">n/4 个</text>
+    <rect x="160" y="184" width="110" height="24" rx="3" fill="#3fb950" fill-opacity=".18" stroke="var(--ok)"/>
+    <text x="215" y="200" fill="currentColor">n/2 个</text>
+  </g>
+
+  <text x="290" y="51" fill="currentColor" font-size="11" opacity=".6">×</text>
+  <g font-family="var(--mono)" font-size="10.5" text-anchor="middle">
+    <rect x="310" y="34" width="130" height="24" rx="3" fill="#f85149" fill-opacity=".18" stroke="var(--bad)"/>
+    <text x="375" y="50" fill="currentColor">最多走 h 层</text>
+    <rect x="310" y="64" width="130" height="24" rx="3" fill="#d29922" fill-opacity=".16" stroke="var(--warn)"/>
+    <text x="375" y="80" fill="currentColor">最多走 h−1 层</text>
+    <rect x="310" y="94" width="130" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="375" y="110" fill="currentColor">最多走 h−2 层</text>
+    <rect x="310" y="124" width="130" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="375" y="140" fill="currentColor">…</text>
+    <rect x="310" y="154" width="130" height="24" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="375" y="170" fill="currentColor">最多走 1 层</text>
+    <rect x="310" y="184" width="130" height="24" rx="3" fill="#3fb950" fill-opacity=".18" stroke="var(--ok)"/>
+    <text x="375" y="200" fill="currentColor">代价 0，不用调整</text>
+  </g>
+
+  <text x="470" y="122" fill="var(--ok)" font-size="12" font-weight="640">★ 关键结论</text>
+  <text x="470" y="144" fill="currentColor" font-size="11">贵的结点（能走很多层的）</text>
+  <text x="470" y="162" fill="currentColor" font-size="11">只在树顶，<tspan font-weight="700">数量是指数级稀少</tspan>；</text>
+  <text x="470" y="180" fill="currentColor" font-size="11">便宜的结点（叶子）<tspan font-weight="700">占了 n/2</tspan>，</text>
+  <text x="470" y="198" fill="currentColor" font-size="11">但它们代价是 0。</text>
+  <text x="470" y="226" fill="var(--ac)" font-size="11">加权求和 → 收敛 → O(n)</text>
+
+  <rect x="20" y="238" width="680" height="44" rx="6" fill="var(--warnd)" stroke="var(--warn)" stroke-opacity=".5"/>
+  <text x="34" y="256" fill="var(--warn)" font-size="11.5" font-weight="640">对比方法 A（逐个插入）：方向反了，代价也反了</text>
+  <text x="34" y="274" fill="currentColor" font-size="11">向上调整 → 最多的是<tspan font-weight="700">叶子结点要爬 h 层</tspan>，而叶子有 n/2 个 → n/2 · log n → O(n log n)</text>
+</svg>
+<figcaption>两种方法唯一的区别是"调整方向"，复杂度就差一个 log</figcaption>
+</figure>
+
+<div class="card ok-c">
+<h5>一句话记住</h5>
+<p style="text-align:center;font-size:14.5px;margin:12px 0"><b>自底向上建堆：便宜的活分给了大多数结点，贵的活只留给极少数结点 → O(n)</b></p>
+<p style="text-align:center;font-size:14.5px"><b>逐个插入建堆：贵的活落在了数量最多的叶子上 → O(n log n)</b></p>
+</div>
+
+<h3>三、Top-K：你的理解完全正确</h3>
+<div class="card ok-c">
+<p>你说的："遍历一遍所有的数，直接一个容量为 10 的大根堆，如果元素比堆顶小的话，它就顶上去"——<b>就是这个算法，一字不差。</b></p>
+</div>
+
+<div class="flow">
+  <div class="fstep"><div class="no">1</div><div class="txt"><b>建一个容量 10 的堆，全部填成最大值 MAX</b><span class="d">填 MAX 是为了"任何真实元素都比它小，都有资格替换"。</span></div></div>
+  <div class="fstep"><div class="no">2</div><div class="txt"><b>顺序扫描 M 的每个元素 s</b><span class="d">一次比较：<code>if (s &lt; 堆顶)</code></span></div></div>
+  <div class="fstep"><div class="no">3</div><div class="txt"><b>若 s &lt; 堆顶 → 用 s 替换堆顶，向下调整</b><span class="d">堆顶是候选集里的最大者，比它小才有资格进前十。</span></div></div>
+  <div class="fstep"><div class="no">4</div><div class="txt"><b>若 s ≥ 堆顶 → 直接丢弃</b><span class="d">一次比较就淘汰，这是 O(1) 的关键。</span></div></div>
+  <div class="fstep"><div class="no">5</div><div class="txt"><b>扫完，堆里就是最小的 10 个</b><span class="d">若要输出有序，再对这 10 个元素做一次堆排序，O(10 log 10) = O(1)。</span></div></div>
+</div>
+
+<h4>复杂度</h4>
+<div class="tw"><table>
+<thead><tr><th>项</th><th>代价</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>比较</td><td>n 次</td><td>每个元素和堆顶比一次</td></tr>
+<tr><td>替换 + 向下调整</td><td>≤ n × log₂10</td><td>log₂10 ≈ 3.3，是<b>常数</b></td></tr>
+<tr><td><b>总计</b></td><td class="hl-ok"><b>O(n)</b></td><td>因为 log 10 与 n 无关</td></tr>
+<tr><td>空间</td><td class="hl-ok"><b>O(1)</b></td><td>只有 10 个单元</td></tr>
+</tbody></table></div>
+
+<h3>四、为什么必须用「大」根堆</h3>
+<p>这是本题最容易做反的地方。想清楚一件事：<b>你需要一个"什么数才有资格进来"的门槛。</b></p>
+<div class="tw"><table>
+<thead><tr><th></th><th>求最小的 10 个</th><th>求最大的 10 个</th></tr></thead>
+<tbody>
+<tr><td><b>门槛应该是什么</b></td><td>候选集里的<b>最大值</b>（比它小才进）</td><td>候选集里的<b>最小值</b>（比它大才进）</td></tr>
+<tr><td><b>谁能 O(1) 拿到它</b></td><td class="hl-ok"><b>大根堆</b>（堆顶 = 最大）</td><td class="hl-ok"><b>小根堆</b>（堆顶 = 最小）</td></tr>
+<tr><td><b>结论</b></td><td>用<b>大</b>根堆</td><td>用<b>小</b>根堆</td></tr>
+</tbody></table></div>
+
+<div class="card bad-c">
+<h5>反证：如果用错，会发生什么</h5>
+<p><b>求最小 10 个却用了小根堆</b>：堆顶是候选集里<b>最小的</b>那个。你拿新元素 s 和"最小值"比，`s &lt; 堆顶` 意味着 s 比已知最小值还小——但你要淘汰的是"最大的"，逻辑完全崩了。你根本找不到该踢谁。</p>
+<p class="dim">这就是数据里 pitfalls 写的"误用小根堆：小根堆的堆顶是最小者，无法 O(1) 淘汰候选集里的最大元素"。</p>
+</div>
+
+<div class="card">
+<h5>记忆口诀</h5>
+<p style="text-align:center;font-size:15px;margin:12px 0"><b>堆顶是「淘汰线」，永远和你要的方向相反。</b></p>
+<p style="text-align:center"><b>要最小的 K 个 → 用大根堆（踢最大的）</b>　·　<b>要最大的 K 个 → 用小根堆（踢最小的）</b></p>
+</div>
+
+<div class="card warn-c">
+<h5>为什么不用「整体排序」或「快速选择」</h5>
+<ul>
+<li><b>整体排序 O(n log n)</b>：为了取 10 个数把 10 万个数全排好，浪费。</li>
+<li><b>快速选择（Quickselect）平均 O(n)</b>：平均确实是 O(n)，但<b>最坏 O(n²)</b>，且要<b>修改原数组</b>（空间不是 O(1)，递归栈也不算）。</li>
+<li><b>堆方法 O(n) 且最坏也是 O(n)</b>，空间 O(1)，不改原数组。<b>题目要求"平均情况下比较次数尽可能少"，堆法胜在常数小、最坏也稳。</b></li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s9">
+<h2><span class="qn co">Q43</span>数据通路：取指 → 译码 → 执行 → 访存 → 写回</h2>
+<p class="lead">题：给定单总线数据通路（含 GPRs、FR、Y、Z、PC、MAR、MDR、IR、CU），求标志位表达式、暂存器作用、寄存器数量、取指微操作序列与控制信号产生部件。</p>
+
+<h3>一、单总线数据通路的关键约束</h3>
+<div class="card bad-c">
+<p><b>同一时刻，内部总线上只能有一个数据有效。</b></p>
+<p>这一条约束决定了本题一半的答案：ALU 有<b>两个输入端</b>和一个输出端，但它们不能同时接到同一条总线上。</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 700 330" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <defs>
+    <marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="currentColor" opacity=".6"/>
+    </marker>
+  </defs>
+
+  <!-- 内部总线 -->
+  <rect x="60" y="30" width="580" height="14" rx="3" fill="var(--ac)" fill-opacity=".28" stroke="var(--ac)"/>
+  <text x="350" y="24" fill="var(--ac)" text-anchor="middle" font-size="10.5" font-weight="600">内部总线（单总线）</text>
+
+  <!-- GPRs -->
+  <rect x="70" y="70" width="130" height="52" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="135" y="90" fill="currentColor" text-anchor="middle" font-size="11">GPRs 通用寄存器组</text>
+  <text x="135" y="108" fill="currentColor" text-anchor="middle" font-size="9.5" opacity=".6">GPRin / GPRout · rs, rd 各 4 位</text>
+  <line x1="120" y1="70" x2="120" y2="46" stroke="currentColor" stroke-opacity=".5" marker-end="url(#a3)"/>
+  <line x1="150" y1="46" x2="150" y2="70" stroke="currentColor" stroke-opacity=".5" marker-end="url(#a3)"/>
+
+  <!-- Y -->
+  <rect x="250" y="70" width="90" height="42" rx="6" fill="#a371f7" fill-opacity=".2" stroke="var(--purple)"/>
+  <text x="295" y="90" fill="currentColor" text-anchor="middle" font-size="11" font-weight="600">Y 暂存器</text>
+  <text x="295" y="104" fill="currentColor" text-anchor="middle" font-size="9" opacity=".6">Yin</text>
+  <line x1="295" y1="46" x2="295" y2="70" stroke="var(--purple)" stroke-opacity=".6" marker-end="url(#a3)"/>
+
+  <!-- ALU -->
+  <path d="M250 132 L390 132 L390 196 L250 196 Z" fill="var(--card3)" stroke="var(--line)"/>
+  <text x="318" y="160" fill="currentColor" text-anchor="middle" font-size="12" font-weight="640">ALU</text>
+  <text x="318" y="178" fill="currentColor" text-anchor="middle" font-size="9" opacity=".6">ALUop</text>
+  <line x1="295" y1="112" x2="295" y2="132" stroke="currentColor" stroke-opacity=".5" marker-end="url(#a3)"/>
+  <text x="240" y="126" fill="var(--purple)" font-size="9.5" text-anchor="end">A 端</text>
+  <!-- B 端从总线下来 -->
+  <path d="M430 46 L430 164 L392 164" stroke="currentColor" stroke-opacity=".5" fill="none" marker-end="url(#a3)"/>
+  <text x="440" y="126" fill="currentColor" font-size="9.5" opacity=".6">B 端（直接取自总线）</text>
+
+  <!-- Z -->
+  <rect x="250" y="222" width="90" height="42" rx="6" fill="#d29922" fill-opacity=".2" stroke="var(--warn)"/>
+  <text x="295" y="242" fill="currentColor" text-anchor="middle" font-size="11" font-weight="600">Z 暂存器</text>
+  <text x="295" y="256" fill="currentColor" text-anchor="middle" font-size="9" opacity=".6">Zout</text>
+  <line x1="318" y1="196" x2="318" y2="222" stroke="currentColor" stroke-opacity=".5" marker-end="url(#a3)"/>
+  <path d="M295 222 L295 204" stroke="transparent"/>
+  <path d="M250 243 L200 243 L200 46" stroke="currentColor" stroke-opacity=".45" fill="none" marker-end="url(#a3)"/>
+  <text x="196" y="270" fill="currentColor" font-size="9.5" opacity=".6" text-anchor="middle">Zout 送回总线</text>
+
+  <!-- FR -->
+  <rect x="370" y="222" width="120" height="42" rx="6" fill="#f85149" fill-opacity=".16" stroke="var(--bad)"/>
+  <text x="430" y="242" fill="currentColor" text-anchor="middle" font-size="11" font-weight="600">FR 标志寄存器</text>
+  <text x="430" y="256" fill="currentColor" text-anchor="middle" font-size="9" opacity=".6">SF · OF · ZF · CF</text>
+  <path d="M390 196 L430 218" stroke="var(--bad)" stroke-opacity=".6" marker-end="url(#a3)"/>
+
+  <!-- IR -->
+  <rect x="440" y="66" width="76" height="44" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="478" y="86" fill="currentColor" text-anchor="middle" font-size="11" font-weight="600">IR</text>
+  <text x="478" y="101" fill="currentColor" text-anchor="middle" font-size="8.5" opacity=".6">IRin / IRout</text>
+  <line x1="478" y1="46" x2="478" y2="64" stroke="currentColor" stroke-opacity=".5" marker-end="url(#a3)"/>
+
+  <!-- CU -->
+  <rect x="552" y="66" width="122" height="52" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="613" y="86" fill="currentColor" text-anchor="middle" font-size="11" font-weight="600">CU 控制单元</text>
+  <text x="613" y="104" fill="currentColor" text-anchor="middle" font-size="9" opacity=".6">产生所有控制信号</text>
+  <path d="M519 88 L548 88" stroke="var(--purple)" stroke-opacity=".6" marker-end="url(#a3)"/>
+  <text x="533" y="81" fill="var(--purple)" font-size="8.5" text-anchor="middle">IRout</text>
+  <path d="M490 220 L613 220 L613 122" stroke="var(--bad)" stroke-opacity=".55" fill="none" marker-end="url(#a3)"/>
+  <text x="590" y="230" fill="var(--bad)" font-size="9.5">FR 输出</text>
+
+  <!-- 说明 -->
+  <text x="60" y="300" fill="var(--purple)" font-size="11">Y 的作用：先把 A 端操作数<tspan font-weight="700">扣住</tspan>，腾出总线送 B 端操作数</text>
+  <text x="60" y="320" fill="var(--warn)" font-size="11">Z 的作用：ALU 出结果时总线正被输入占用，先存 Z，等总线空了再送回去</text>
+</svg>
+<figcaption>单总线 + Y/Z 暂存器：解决"两输入一输出"抢一条总线的矛盾</figcaption>
+</figure>
+
+<h3>二、五个阶段</h3>
+<div class="tw"><table>
+<thead><tr><th>阶段</th><th>英文</th><th>做什么</th><th>微操作</th></tr></thead>
+<tbody>
+<tr><td><b>取指</b></td><td>IF（Instruction Fetch）</td><td>把下一条指令读到 IR</td><td><code>PCout, MARin</code> → <code>Read</code> → <code>MDRout, IRin</code>（+ PC 增量）</td></tr>
+<tr><td><b>译码</b></td><td>ID（Instruction Decode）</td><td>CU 解析操作码，取出寄存器编号</td><td>纯组合逻辑，不访存</td></tr>
+<tr><td><b>执行</b></td><td>EX（Execute）</td><td>ALU 运算，产生结果和标志</td><td><code>GPRout, Yin</code> → <code>ALUop</code> → 结果进 Z 与 FR</td></tr>
+<tr><td><b>访存</b></td><td>MEM（Memory）</td><td>只有 load/store 才有</td><td>load: <code>Read, MDRout, GPRin</code>；store: <code>GPRout, MDRin, Write</code></td></tr>
+<tr><td><b>写回</b></td><td>WB（Write Back）</td><td>把结果写进寄存器</td><td><code>Zout, GPRin</code></td></tr>
+</tbody></table></div>
+<p class="dim">注意：408 教材用的是"取指周期 / 间址周期 / 执行周期 / 中断周期"，五段划分是 RISC 流水线的说法。两者不冲突，是同一件事的两种切法。</p>
+
+<h3>三、本题五问逐个回答</h3>
+
+<h4>（1）SF 与 OF 的表达式</h4>
+<div class="card">
+<p><b>SF = F₁₅</b>　（符号标志就是结果最高位）</p>
+<p><b>加法 A+B → F 的溢出</b>：两个同号数相加，结果却变成异号</p>
+<div class="eq">OF = A₁₅·B₁₅·<span class="ovl">F</span>₁₅ + <span class="ovl">A</span>₁₅·<span class="ovl">B</span>₁₅·F₁₅</div>
+<p><b>减法 A−B → F 的溢出</b>（即 A + (−B)）：正减负得负、负减正得正</p>
+<div class="eq">OF = A₁₅·<span class="ovl">B</span>₁₅·<span class="ovl">F</span>₁₅ + <span class="ovl">A</span>₁₅·B₁₅·F₁₅</div>
+<p class="dim">记忆：<b>加法看"同号"；减法看"异号"（因为减数被取反了）。</b> 两个条件缺一不可——只写 A₁₅·B₁₅·F₁₅ 是错的。</p>
+</div>
+
+<h4>（2）为什么要 Y 和 Z</h4>
+<p><b>Y</b>：ALU 的 A 端需要数据，但此刻总线上要送 B 端的数据。所以先把 A 端数据放进 Y <b>扣住</b>，腾出总线送 B。没有 Y，两个操作数无法同时到达 ALU。</p>
+<p><b>Z</b>：ALU 算出结果时，总线上正跑着输入数据（还没撤）。结果没地方放，先存 Z；等总线空了，再用 <code>Zout</code> 送回总线写入 GPRs。没有 Z，结果会覆盖正在传输的输入。</p>
+
+<h4>（3）寄存器数量与 rs/rd 的连接</h4>
+<div class="tw"><table>
+<thead><tr><th>问题</th><th>答案</th><th>理由</th></tr></thead>
+<tbody>
+<tr><td>最多几个通用寄存器</td><td><b>16 个</b></td><td>rs、rd 各 4 位 → 2⁴ = 16 种编码</td></tr>
+<tr><td>rs/rd 来自哪个寄存器</td><td><b>IR</b></td><td>指令里的寄存器编号字段由 IR 提供</td></tr>
+<tr><td>rd 接地址译码器还是多路选择器</td><td><b>地址译码器</b></td><td>rd 是<b>写入</b>编号，要"选中一个寄存器打开写使能"→ 译码；rs 是<b>读出</b>编号，多个寄存器同时输出要选一个 → 多路选择器</td></tr>
+</tbody></table></div>
+<p class="dim">一句话区分：<b>写是"点一个"（译码），读是"选一个"（多路选择）。</b></p>
+
+<h4>（4）取指控制信号序列与周期数</h4>
+<div class="flow">
+  <div class="fstep"><div class="no">1</div><div class="txt"><b>PCout, MARin</b><span class="d">PC 的指令地址 → 内部总线 → MAR。<b>1 个周期</b></span></div></div>
+  <div class="fstep"><div class="no">2</div><div class="txt"><b>Read</b><span class="d">发主存读命令，数据读出并送到 MDR。<b>5 个周期</b>（题目给定）</span></div></div>
+  <div class="fstep"><div class="no">3</div><div class="txt"><b>MDRout, IRin</b><span class="d">MDR → 内部总线 → IR。<b>1 个周期</b></span></div></div>
+</div>
+<div class="eq big">合计 1 + 5 + 1 = <b>7 个时钟周期</b></div>
+<p class="dim">最容易错：只算 Read 的 5 个周期，漏掉前后各 1 个。取指不是"读一次内存"这么简单，还有两次总线搬移。</p>
+
+<h4>（5）控制信号由谁产生</h4>
+<p><b>由 CU（控制单元）产生。</b></p>
+<p><b>连到 CU 输入端的是 IR 和 FR</b>：</p>
+<ul>
+<li><b>IR</b>：提供操作码（决定做哪种操作）和寄存器编号（决定操作谁）</li>
+<li><b>FR</b>：提供 SF/OF/ZF/CF（条件转移类指令要判断这些标志）</li>
+</ul>
+<p class="dim">PC、MAR、MDR 的输出走的是<b>数据通路</b>（内部总线），不是控制信息，所以不直接进 CU。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s10">
+<h2><span class="qn co">Q44</span>磁盘结构 · 访问时间 · DMA</h2>
+<p class="lead">题：4 个双面盘片，每面 20000 磁道，每道 500 扇区，每扇区 512 B，7200 RPM，平均寻道 5 ms。求地址三字段位数、平均访问时间、DMA 总线请求次数。</p>
+
+<h3>一、磁盘的几何结构</h3>
+<figure>
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="11.5">
+  <!-- 俯视图 -->
+  <text x="40" y="22" fill="currentColor" font-size="11.5" opacity=".75">俯视图（一个盘面）</text>
+  <circle cx="160" cy="160" r="110" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+  <circle cx="160" cy="160" r="80" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+  <circle cx="160" cy="160" r="52" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+  <circle cx="160" cy="160" r="26" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+  <circle cx="160" cy="160" r="5" fill="currentColor" opacity=".5"/>
+  <!-- 扇区 -->
+  <path d="M160 160 L160 50 A110 110 0 0 1 238 76 Z" fill="#6aa9ff" fill-opacity=".22" stroke="var(--ac)"/>
+  <text x="196" y="104" fill="var(--ac)" font-size="10" text-anchor="middle">扇区</text>
+  <!-- 磁道标注 -->
+  <text x="286" y="88" fill="currentColor" font-size="10.5" opacity=".75">每条圆环 = 一条磁道</text>
+  <line x1="216" y1="92" x2="282" y2="84" stroke="currentColor" stroke-opacity=".35"/>
+
+  <!-- 侧视图 -->
+  <text x="430" y="22" fill="currentColor" font-size="11.5" opacity=".75">侧视图（4 个双面盘片 = 8 个盘面）</text>
+  <g>
+    <rect x="470" y="44" width="180" height="8" rx="2" fill="currentColor" opacity=".45"/>
+    <rect x="470" y="76" width="180" height="8" rx="2" fill="currentColor" opacity=".45"/>
+    <rect x="470" y="108" width="180" height="8" rx="2" fill="currentColor" opacity=".45"/>
+    <rect x="470" y="140" width="180" height="8" rx="2" fill="currentColor" opacity=".45"/>
+  </g>
+  <g font-size="9.5" fill="currentColor" opacity=".65">
+    <text x="658" y="50">盘片 0</text><text x="658" y="82">盘片 1</text>
+    <text x="658" y="114">盘片 2</text><text x="658" y="146">盘片 3</text>
+  </g>
+  <!-- 磁头 -->
+  <g stroke="var(--bad)" stroke-width="1.6">
+    <line x1="486" y1="44" x2="486" y2="52"/><line x1="486" y1="76" x2="486" y2="84"/>
+    <line x1="486" y1="108" x2="486" y2="116"/><line x1="486" y1="140" x2="486" y2="148"/>
+  </g>
+  <text x="470" y="190" fill="var(--bad)" font-size="10">8 个磁头，同半径、同时移动</text>
+
+  <!-- 柱面 -->
+  <ellipse cx="560" cy="100" rx="96" ry="70" fill="none" stroke="var(--purple)" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="560" y="212" fill="var(--purple)" font-size="11" text-anchor="middle">同半径的一圈圈 = 一个柱面</text>
+
+  <rect x="430" y="226" width="270" height="62" rx="6" fill="var(--card2)" stroke="var(--line)"/>
+  <text x="444" y="244" fill="currentColor" font-size="10.5">盘面数 = 4 盘片 × 2 = <tspan font-weight="700">8</tspan></text>
+  <text x="444" y="262" fill="currentColor" font-size="10.5">柱面数 = 每面磁道数 = <tspan font-weight="700">20000</tspan></text>
+  <text x="444" y="280" fill="currentColor" font-size="10.5">扇区数 = 每道 <tspan font-weight="700">500</tspan></text>
+</svg>
+<figcaption>盘面 / 磁道 / 柱面 / 扇区的关系</figcaption>
+</figure>
+
+<h3>二、你理解的「盘面 → 磁道 → 扇区」，需要修正一处</h3>
+<div class="card bad-c">
+<h5>你的说法</h5>
+<p>"先找盘面，找完盘面找磁道，转到之后再找到对应的扇区"——</p>
+<p><b>顺序不对。实际是：先找柱面（寻道），再等旋转到扇区。</b>「找盘面」不是一个独立的机械步骤。</p>
+</div>
+<div class="card ok-c">
+<h5>为什么盘面不用"找"</h5>
+<p><b>所有盘面上的磁头是装在同一根磁头臂上的，一起移动。</b> 所以选定柱面后，<b>8 个盘面同时到位</b>——每个盘面都有一个磁头停在该柱面上。</p>
+<p>要读哪个盘面，只需<b>电子切换</b>（选通某个磁头），这是纳秒级，<b>可忽略不计</b>。</p>
+<p>所以机械动作只有两个：<b>寻道</b>（磁头臂移动）+ <b>旋转</b>（等盘片转）。</p>
+</div>
+
+<h3>三、定位一个扇区的三步</h3>
+<div class="flow">
+  <div class="fstep"><div class="no">1</div><div class="txt"><b>寻道（Seek）</b><span class="d">移动磁头臂到目标<b>柱面</b>。所有盘面一起到达。耗时 = 寻道时间。<br>8 个盘面同时就位 → 再电子选通目标<b>磁头</b>（盘面），几乎不耗时。</span></div></div>
+  <div class="fstep"><div class="no">2</div><div class="txt"><b>旋转延迟（Rotational Latency）</b><span class="d">等盘片转到目标<b>扇区</b>到达磁头下方。平均 = 转<b>半圈</b>的时间。</span></div></div>
+  <div class="fstep"><div class="no">3</div><div class="txt"><b>传输（Transfer）</b><span class="d">读写该扇区的数据。耗时 = 一个扇区划过磁头的时间 = 一圈时间 / 每道扇区数。</span></div></div>
+</div>
+
+<div class="eq big">平均访问时间 = 平均寻道 + 平均旋转延迟 + 传输时间</div>
+
+<h3>四、本题计算</h3>
+
+<h4>（1）地址三字段与位数</h4>
+<div class="tw"><table>
+<thead><tr><th>字段</th><th>取值个数</th><th>位数</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><b>柱面号</b>（磁道号）</td><td>20000</td><td>⌈log₂20000⌉ = <b>15 位</b></td><td>2¹⁵ = 32768 ≥ 20000</td></tr>
+<tr><td><b>磁头号</b>（盘面号）</td><td><b>8</b>（4 盘片 × 2 面）</td><td>⌈log₂8⌉ = <b>3 位</b></td><td class="hl-bad">不是 4！双面盘片要 ×2</td></tr>
+<tr><td><b>扇区号</b></td><td>500</td><td>⌈log₂500⌉ = <b>9 位</b></td><td class="hl-bad">2⁸=256 &lt; 500，必须上取整到 9</td></tr>
+</tbody></table></div>
+<p class="dim">两个经典坑：① 双面盘片算成 4 个盘面（→2 位，错）；② 扇区号直接取 log₂500 的整数部分 8（← 不够，错）。<b>所有位数都要向上取整。</b></p>
+
+<h4>（2）平均访问时间</h4>
+<div class="eq">转一圈时间 = 60 s ÷ 7200 = <b>8.33 ms</b></div>
+<div class="eq">平均旋转延迟 = 8.33 ÷ 2 = <b>4.17 ms</b></div>
+<div class="eq">传输一个扇区 = 8.33 ÷ 500 = <b>0.017 ms</b></div>
+<div class="eq big">平均访问时间 ≈ 5 + 4.17 + 0.017 ≈ <b>9.18 ms</b></div>
+
+<h4>（3）DMA 总线请求次数</h4>
+<div class="card">
+<p><b>单位统一是关键</b>：一个扇区 512 <b>B</b> = 512 × 8 = <b>4096 bit</b>；缓冲区 64 <b>bit</b>。</p>
+<div class="eq big">4096 ÷ 64 = <b>64 次</b></div>
+<p class="dim">错解：512 ÷ 64 = 8 次——忘了把字节换成比特。</p>
+</div>
+
+<div class="card ok-c">
+<h5>CPU 也要访存时，DMA 能不能拿到总线</h5>
+<p><b>能。周期挪用方式下 DMA 优先。</b></p>
+<p><b>为什么</b>：磁盘一旦开始读写，数据是<b>连续不断</b>流过缓冲区的。如果 DMA 拿不到总线，缓冲区里的数据会被后续数据<b>覆盖丢失</b>，这一圈旋转就白等了（要再等一圈）。</p>
+<p>而 CPU 只是延迟几个周期访存，影响小得多。<b>所以必须让 DMA 优先。</b></p>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s11">
+<h2><span class="qn nw">Q47</span>集线器 / 交换机 / 路由器 · 首字段之谜</h2>
+<p class="lead">题：拓扑中判断设备 1、设备 2 的类型；算 CSMA/CD 最远距离；判断 DHCP 报文与广播；求 802.11 帧的三个地址。</p>
+
+<h3>一、三种设备：一张表看穿</h3>
+<div class="tw"><table>
+<thead><tr><th>设备</th><th>工作层次</th><th>隔离<b>冲突域</b></th><th>隔离<b>广播域</b></th><th>转发依据</th><th>本质</th></tr></thead>
+<tbody>
+<tr><td><b>中继器 / 集线器 Hub</b></td><td>物理层</td><td class="hl-bad">✗ 不隔离</td><td class="hl-bad">✗ 不隔离</td><td>无（信号放大后向所有口广播）</td><td>一根"共享总线"，所有口在同一碰撞域</td></tr>
+<tr><td><b>网桥 / 交换机 Switch</b></td><td>数据链路层</td><td class="hl-ok">✓ 隔离</td><td class="hl-bad">✗ 不隔离</td><td><b>MAC 地址表</b></td><td>每个口一个独立碰撞域，但广播帧仍泛洪</td></tr>
+<tr><td><b>路由器 Router</b></td><td>网络层</td><td class="hl-ok">✓ 隔离</td><td class="hl-ok">✓ 隔离</td><td><b>路由表</b>（IP）</td><td>每个接口一个广播域</td></tr>
+</tbody></table></div>
+
+<div class="card ok-c">
+<h5>本题第（1）问的推理</h5>
+<p><b>已知</b>：H1 与 H2 <b>同广播域、不同冲突域</b>；H2 与 H3 <b>同冲突域</b>。</p>
+<ul>
+<li>H1、H2 不同冲突域 → 它们之间<b>必须</b>有能隔离冲突域的设备 → <b>设备 1 = 交换机</b>（路由器也行，但题目只给交换机/集线器/路由器三类且要"100BaseT"，故选交换机）</li>
+<li>H2、H3 同冲突域 → 它们之间<b>不能</b>有隔离冲突域的设备 → <b>设备 2 = 集线器</b></li>
+</ul>
+<p class="dim">判断口诀：<b>"同冲突域" → 中间只能是 Hub；"不同冲突域但同广播域" → 中间是交换机；"不同广播域" → 中间是路由器。</b></p>
+</div>
+
+<h3>二、CSMA/CD 最远距离（第 2 问）</h3>
+<p><b>原理</b>：发送方必须在<b>最远端的信号传回来之前</b>还在发送，才能检测到冲突。所以：</p>
+<div class="eq big">最小帧长 = 2 × 单程传播时延 × 数据传输速率</div>
+<div class="card">
+<p>100 Mbps = 10⁸ bit/s；64 B = 512 bit。</p>
+<div class="eq">512 = 2 × 传播时延 × 10⁸　→　传播时延 = 2.56×10⁻⁶ s = <b>2.56 μs</b></div>
+<p>其中 1.51 μs 是设备 2（集线器）引入的额外延迟，剩下才是线路传播：</p>
+<div class="eq">2.56 − 1.51 = 1.05 μs = D ÷ (2×10⁸ m/s)</div>
+<div class="eq big">D = 1.05×10⁻⁶ × 2×10⁸ = <b>210 m</b></div>
+</div>
+<p class="dim">易错：① 把 100 Mbps 写成 100×10⁶ <b>B</b>/s（差 8 倍）；② 忘加 1.51 μs；③ 把"往返"和"单程"搞混——公式里的 2 已经代表往返，D 是单程距离。</p>
+
+<h3>三、DHCP 与广播（第 3 问）</h3>
+<div class="tw"><table>
+<thead><tr><th>问题</th><th>答案</th><th>原因</th></tr></thead>
+<tbody>
+<tr><td>M 是哪种报文</td><td><b>DHCP DISCOVER</b>（发现报文）</td><td>客户机还不知道服务器在哪，第一句必须是"谁是 DHCP 服务器"</td></tr>
+<tr><td>路由器 E0 能收到吗</td><td><b>能</b></td><td>DISCOVER 用<b>广播</b>（目的 IP 255.255.255.255、目的 MAC 全 1），同广播域内所有接口都能收到</td></tr>
+<tr><td>S 转发时的目的 MAC</td><td><b>FF-FF-FF-FF-FF-FF</b></td><td>广播帧在链路层就是全 1 目的地址，交换机<b>泛洪</b>到所有口</td></tr>
+</tbody></table></div>
+<p class="dim">DHCP 四步：<b>DISCOVER</b>（广播找服务器）→ <b>OFFER</b>（服务器给租约）→ <b>REQUEST</b>（客户端确认要哪个）→ <b>ACK</b>（服务器确认）。口诀 <b>DORA</b>。</p>
+
+<h3>四、你那个"首字段都是目的地址"的观察</h3>
+<div class="card bad-c">
+<h5>这个记忆只有一层是对的</h5>
+<p>你的印象：「每个协议的头，第一个字段都是目的地址」。</p>
+<p><b>只有以太网帧是对的。IP 和 TCP/UDP 都不是。</b> 具体对照见下表。</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>层</th><th>协议</th><th>头部的<b>第一个</b>字段</th><th>目的地址在第几个</th></tr></thead>
+<tbody>
+<tr><td>链路层</td><td><b>以太网帧</b></td><td class="hl-ok"><b>目的 MAC（48 位）</b></td><td>第 1 个 ✓</td></tr>
+<tr><td>链路层</td><td>802.11 帧</td><td class="hl-bad">Frame Control（2 字节）</td><td>地址 1 在第 5 字节</td></tr>
+<tr><td>链路层</td><td>PPP 帧</td><td class="hl-bad">标志 0x7E</td><td>第 3 个</td></tr>
+<tr><td>网络层</td><td><b>IPv4 分组</b></td><td class="hl-bad"><b>版本(4 位) + 首部长度(4 位)</b></td><td>目的 IP 在<b>第 16 字节</b>，倒数第二个字段</td></tr>
+<tr><td>传输层</td><td><b>TCP 段</b></td><td class="hl-bad"><b>源端口（16 位）</b></td><td>目的端口是<b>第 2 个</b> 16 位</td></tr>
+<tr><td>传输层</td><td><b>UDP 数据报</b></td><td class="hl-bad"><b>源端口（16 位）</b></td><td>目的端口是<b>第 2 个</b> 16 位</td></tr>
+</tbody></table></div>
+
+<figure>
+<svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" font-family="var(--ui)" font-size="10.5">
+  <text x="16" y="20" fill="currentColor" font-size="11.5" opacity=".75">以太网帧头（14 字节）—— 目的地址在第一位 ✓</text>
+  <g>
+    <rect x="16" y="30" width="150" height="32" rx="3" fill="#3fb950" fill-opacity=".28" stroke="var(--ok)" stroke-width="1.6"/>
+    <text x="91" y="50" fill="currentColor" text-anchor="middle">目的 MAC（6 B）</text>
+    <rect x="166" y="30" width="150" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="241" y="50" fill="currentColor" text-anchor="middle">源 MAC（6 B）</text>
+    <rect x="316" y="30" width="80" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="356" y="50" fill="currentColor" text-anchor="middle">类型 2 B</text>
+  </g>
+
+  <text x="16" y="94" fill="currentColor" font-size="11.5" opacity=".75">IPv4 首部（20 字节）—— 目的 IP 在倒数第二个 ✗</text>
+  <g>
+    <rect x="16" y="104" width="60" height="32" rx="3" fill="#6aa9ff" fill-opacity=".25" stroke="var(--ac)"/>
+    <text x="46" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">版本+长度</text>
+    <rect x="76" y="104" width="56" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="104" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">区分服务</text>
+    <rect x="132" y="104" width="56" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="160" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">总长度</text>
+    <rect x="188" y="104" width="140" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="258" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">标识 / 标志 / 片偏移</text>
+    <rect x="328" y="104" width="100" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="378" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">TTL / 协议 / 校验</text>
+    <rect x="428" y="104" width="110" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="483" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">源 IP</text>
+    <rect x="538" y="104" width="110" height="32" rx="3" fill="#3fb950" fill-opacity=".28" stroke="var(--ok)" stroke-width="1.6"/>
+    <text x="593" y="124" fill="currentColor" text-anchor="middle" font-size="9.5">目的 IP</text>
+  </g>
+
+  <text x="16" y="168" fill="currentColor" font-size="11.5" opacity=".75">TCP 首部 —— 源端口在第一位 ✗</text>
+  <g>
+    <rect x="16" y="178" width="120" height="32" rx="3" fill="#f85149" fill-opacity=".22" stroke="var(--bad)" stroke-width="1.6"/>
+    <text x="76" y="198" fill="currentColor" text-anchor="middle" font-size="9.5">源端口（2 B）</text>
+    <rect x="136" y="178" width="120" height="32" rx="3" fill="#3fb950" fill-opacity=".22" stroke="var(--ok)"/>
+    <text x="196" y="198" fill="currentColor" text-anchor="middle" font-size="9.5">目的端口（2 B）</text>
+    <rect x="256" y="178" width="120" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="316" y="198" fill="currentColor" text-anchor="middle" font-size="9.5">序号</text>
+    <rect x="376" y="178" width="120" height="32" rx="3" fill="var(--card2)" stroke="var(--line)"/>
+    <text x="436" y="198" fill="currentColor" text-anchor="middle" font-size="9.5">确认号</text>
+  </g>
+
+  <rect x="16" y="224" width="640" height="28" rx="5" fill="var(--warnd)" stroke="var(--warn)" stroke-opacity=".45"/>
+  <text x="28" y="242" fill="var(--warn)" font-size="10.5">⚠️ 真正"目的地址打头"的只有链路层以太网帧。IP 与 TCP/UDP 都不是。</text>
+</svg>
+<figcaption>三层头部的字段顺序对照</figcaption>
+</figure>
+
+<h3>五、为什么只有以太网把目的地址放最前</h3>
+<div class="card ok-c">
+<h5>这是个性能设计，不是巧合</h5>
+<p>网卡收到一帧时，需要<b>尽快判断"这帧是不是给我的"</b>。如果收件人地址在最后，网卡得把整帧收完才能判断，白白占用接收缓冲。</p>
+<p>以太网把<b>目的 MAC 放在最前面 6 字节</b>，网卡在收到第 6 个字节就能决定：</p>
+<ul>
+<li>是我的 / 广播 / 组播 → <b>收下</b>，继续接收其余部分</li>
+<li>不是我的 → <b>立即丢弃</b>，硬件层面就不再处理</li>
+</ul>
+<p>这叫 <b>early filtering（早期过滤）</b>，省下大量 DMA 和内存带宽。</p>
+</div>
+<div class="card">
+<h5>为什么 IP 不这么做</h5>
+<p>路由器收到分组后，要按"<b>处理顺序</b>"决策：先看<b>版本</b>（v4 还是 v6，决定怎么解析）→ 看<b>总长度</b>（决定收多少字节）→ 看<b>片偏移/标志</b>（决定要不要重组）→ 看 <b>TTL</b>（决定还要不要转发）→ 最后才是<b>查路由表</b>用目的 IP。</p>
+<p>所以 IP 首部是<b>按"处理流程"排布</b>的，目的地址自然靠后。<b>两个协议的设计目标不同：以太网优化"收不收"，IP 优化"怎么处理"。</b></p>
+</div>
+
+<h3>六、802.11 帧的三个地址（第 4 问）</h3>
+<p>无线帧比以太网复杂，因为它要支持"<b>经 AP 转发</b>"：源站和目的站都不直接连在同一根线上。</p>
+<div class="tw"><table>
+<thead><tr><th>字段</th><th>含义</th><th>本题 H4 → H5 的值</th></tr></thead>
+<tbody>
+<tr><td><b>地址 1</b></td><td>直接<b>接收</b>该帧的设备（RA, Receiver Address）</td><td><b>00-11-11-11-11-E1</b>（H5）</td></tr>
+<tr><td><b>地址 2</b></td><td>直接<b>发送</b>该帧的设备（TA, Transmitter Address）</td><td><b>00-11-11-11-11-C1</b>（AP）</td></tr>
+<tr><td><b>地址 3</b></td><td>原始<b>源站</b>（或目的站，取决于 To DS / From DS 位）</td><td><b>00-11-11-11-11-D1</b>（H4）</td></tr>
+<tr><td>地址 4</td><td>仅用于 WDS 无线桥接，本题不用</td><td>—</td></tr>
+</tbody></table></div>
+<p class="dim">理解：H4 先把帧发给 AP，AP 再转发给 H5。所以 H5 收到的这一帧，<b>发送者是 AP 而不是 H4</b>——地址 2 是 AP。H4 的真实身份只能记在地址 3 里。</p>
+
+<div class="card warn-c">
+<h5>易错</h5>
+<ul>
+<li>把地址 2 写成 <b>H4</b> 的 MAC（以为"谁发的就是谁"）。实际链路上是 AP 发的。</li>
+<li>把地址 1 写成 AP（因为"经过 AP"）。实际 H5 收到的帧，直接接收者是 H5 自己。</li>
+<li>路由器 E0 接口<b>能</b>收到广播帧（它在同一广播域内）。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="tail">
+<h2><span class="qn">尾</span>这十一章的骨架</h2>
+<p class="lead">如果只记一句话，记这张表：<b>哪些事必须是硬件做的，为什么。</b></p>
+<div class="tw"><table>
+<thead><tr><th>动作</th><th>谁做</th><th>为什么必须这样</th></tr></thead>
+<tbody>
+<tr><td>保存断点 PC</td><td class="hl-ac">硬件</td><td>晚一步就会被后续操作覆盖，且此刻还没有可用的软件栈</td></tr>
+<tr><td>保存 PSW</td><td class="hl-ac">硬件</td><td>同上；PSW 里还带着"当前是什么态"的信息</td></tr>
+<tr><td>用户态 → 内核态</td><td class="hl-ac">硬件</td><td>软件要改它必须已经在内核态，否则鸡生蛋</td></tr>
+<tr><td>查中断向量表取入口</td><td class="hl-ac">硬件</td><td>需要一个"不依赖任何软件上下文"的固定跳转</td></tr>
+<tr><td>保存通用寄存器</td><td class="hl-ac">操作系统</td><td>量大、不急，进内核后慢慢存</td></tr>
+<tr><td>执行业务逻辑（服务例程 / 缺页处理 / 驱动）</td><td class="hl-ac">操作系统</td><td>需要判断、需要访问内核数据结构</td></tr>
+<tr><td>修改页表项、分配页框、选牺牲页</td><td class="hl-ac">操作系统</td><td>策略问题，不是机制问题</td></tr>
+<tr><td>iret 返回、切回用户态</td><td class="hl-ac">硬件指令</td><td>特权指令，但它读的是软件准备好的栈内容</td></tr>
+</tbody></table></div>
+
+<div class="card ok-c">
+<h5>回到你最想弄清的那条线</h5>
+<p style="font-size:15px;text-align:center;margin:14px 0"><b>硬件负责「把 CPU 安全地交出去」，操作系统负责「交出去之后干什么」。</b></p>
+<p>缺页、系统调用、中断、异常，这四条路<b>进入内核的方式完全一样</b>（保存 PC/PSW → 切态 → 查向量表），<b>区别只在进入之后跳到哪个处理程序、以及返回时回到哪条指令</b>。</p>
+<ul>
+<li>缺页（fault）→ 处理完<b>重执行</b>当前指令</li>
+<li>系统调用（trap）→ 处理完执行<b>下一条</b></li>
+<li>外中断 → 处理完执行<b>下一条</b></li>
+</ul>
+</div>
+</section>
+
+<footer style="margin-top:56px;padding:22px 0 40px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--fgf);display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center">
+  <span>2022 408 疑难图解 · 单文件离线手册</span>
+  <span class="spacer" style="flex:1"></span>
+  <a href="../index.html" style="color:var(--fgd)">← 回真题库总入口</a>
+  <a href="../subjects/408/index.html" style="color:var(--fgd)">408 精读</a>
+</footer>
+
+</div><!-- /wrap -->
+</main>
+</div><!-- /shell -->
+
+<script>
+(function(){
+  var LS='handbook.theme.v1';
+  function apply(t){
+    document.documentElement.setAttribute('data-theme',t);
+    try{localStorage.setItem(LS,t)}catch(e){}
+  }
+  var t='dark';
+  try{t=localStorage.getItem(LS)||'dark'}catch(e){}
+  apply(t);
+  document.getElementById('theme').addEventListener('click',function(){
+    apply(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');
+  });
+
+  // 侧栏高亮
+  var links=[].slice.call(document.querySelectorAll('nav a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))}).filter(Boolean);
+  function onScroll(){
+    var y=window.scrollY+120, cur=null;
+    for(var i=0;i<secs.length;i++){ if(secs[i].offsetTop<=y) cur=secs[i].id; }
+    links.forEach(function(a){ a.classList.toggle('on', a.getAttribute('href')==='#'+cur); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();
+})();
+</script>
+</body>
+</html>
+
